@@ -5,6 +5,7 @@ export { AuthForms } from './components/AuthForms.jsx';
 export { SignInForm } from './components/SignInForm.jsx';
 export { CreateAccountForm } from './components/CreateAccountForm.jsx';
 export { ForgotPasswordFlow } from './components/ForgotPasswordFlow.jsx';
+export { GoogleAuthButton } from './components/GoogleAuthButton.jsx';
 export { AccountDashboard } from './components/AccountDashboard.jsx';
 export { ProfileDetails } from './components/ProfileDetails.jsx';
 export { AddressManager } from './components/AddressManager.jsx';
