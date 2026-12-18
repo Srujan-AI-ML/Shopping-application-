@@ -10,7 +10,7 @@ import {
   getUserProfile,
   saveUserAddresses,
 } from '../utils/accountStorage.js';
-import { getInitialOrdersForUser } from '../utils/orderData.js';
+import { getInitialOrdersForUser, saveUserOrders } from '../utils/orderData.js';
 
 function getInitials(name = '') {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -36,6 +36,13 @@ export function AccountDashboard({ onSignOut }) {
     setAddresses(nextAddresses);
     if (user?.id) {
       saveUserAddresses(user.id, nextAddresses);
+    }
+  };
+
+  const handleOrdersChange = (nextOrders) => {
+    setOrders(nextOrders);
+    if (user?.id) {
+      saveUserOrders(user.id, nextOrders);
     }
   };
 
@@ -157,7 +164,11 @@ export function AccountDashboard({ onSignOut }) {
       {showWishlist && <WishlistGrid />}
 
       {showOrders && (
-        <OrdersHistory user={user} orders={orders} onOrdersChange={setOrders} />
+        <OrdersHistory
+          user={user}
+          orders={orders}
+          onOrdersChange={handleOrdersChange}
+        />
       )}
     </div>
   );

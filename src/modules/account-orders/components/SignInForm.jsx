@@ -11,7 +11,12 @@ import {
   setRememberedEmail,
 } from '../utils/accountStorage.js';
 
-export function SignInForm({ onSwitchToRegister, onSuccess }) {
+export function SignInForm({
+  onSwitchToRegister,
+  onForgotPassword,
+  statusMessage = '',
+  onSuccess,
+}) {
   const { login } = useStore();
   const initialEmail = getRememberedEmail();
 
@@ -107,6 +112,12 @@ export function SignInForm({ onSwitchToRegister, onSuccess }) {
 
   return (
     <form className="ao-form" onSubmit={handleSubmit} noValidate>
+      {statusMessage && (
+        <div className="ao-alert ao-alert--success" role="status">
+          <span>{statusMessage}</span>
+        </div>
+      )}
+
       {formError && (
         <div className="ao-alert ao-alert--error" role="alert">
           <span>{formError}</span>
@@ -131,6 +142,17 @@ export function SignInForm({ onSwitchToRegister, onSuccess }) {
         id="ao-signin-password"
         name="password"
         label="Password"
+        labelAction={
+          onForgotPassword ? (
+            <button
+              type="button"
+              className="ao-amz-link"
+              onClick={() => onForgotPassword(values.email)}
+            >
+              Forgot Password?
+            </button>
+          ) : null
+        }
         type="password"
         value={values.password}
         onChange={handleChange('password')}
