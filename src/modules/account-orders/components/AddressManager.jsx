@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { Badge, Button, Card } from '../../../shared/components';
 import { FormField } from './FormField.jsx';
 import { validateAddress } from '../utils/validation.js';
 
@@ -191,19 +190,23 @@ export function AddressManager({ user, addresses, onAddressesChange }) {
   };
 
   return (
-    <Card padding="var(--space-6)">
-      <div className="ao-section-header">
+    <section className="ao-amz-addresses" aria-label="Your Addresses">
+      <div className="ao-amz-header">
         <div>
-          <h3 className="ao-section-title">Saved Addresses</h3>
-          <p className="ao-section-subtitle">
-            Add, edit, remove, or set your default shipping address for faster checkout.
+          <h3 className="ao-amz-title">Your Addresses</h3>
+          <p className="ao-amz-subtitle">
+            Manage your shipping addresses and choose a default delivery location.
           </p>
         </div>
 
         {!isFormOpen && (
-          <Button type="button" variant="primary" size="sm" onClick={openAddForm}>
+          <button
+            type="button"
+            className="ao-amz-btn-primary"
+            onClick={openAddForm}
+          >
             + Add New Address
-          </Button>
+          </button>
         )}
       </div>
 
@@ -226,10 +229,12 @@ export function AddressManager({ user, addresses, onAddressesChange }) {
       )}
 
       {isFormOpen && (
-        <div className="ao-address-form-panel">
-          <h4 className="ao-address-form-title">
-            {editingId ? 'Edit Saved Address' : 'Add a New Shipping Address'}
-          </h4>
+        <div className="ao-amz-form-panel">
+          <div className="ao-amz-form-header">
+            <h4 className="ao-amz-form-title">
+              {editingId ? 'Edit your address' : 'Add a new address'}
+            </h4>
+          </div>
 
           <form className="ao-form" onSubmit={handleSubmit} noValidate>
             <div className="ao-form-grid">
@@ -254,7 +259,7 @@ export function AddressManager({ user, addresses, onAddressesChange }) {
               <FormField
                 id="ao-addr-fullname"
                 name="fullName"
-                label="Recipient Full Name"
+                label="Full name (First and Last name)"
                 value={formValues.fullName}
                 onChange={handleFieldChange('fullName')}
                 onBlur={handleFieldBlur('fullName')}
@@ -266,7 +271,7 @@ export function AddressManager({ user, addresses, onAddressesChange }) {
               <FormField
                 id="ao-addr-phone"
                 name="phone"
-                label="Phone Number"
+                label="Phone number"
                 type="tel"
                 value={formValues.phone}
                 onChange={handleFieldChange('phone')}
@@ -279,7 +284,7 @@ export function AddressManager({ user, addresses, onAddressesChange }) {
               <FormField
                 id="ao-addr-country"
                 name="country"
-                label="Country"
+                label="Country/Region"
                 value={formValues.country}
                 onChange={handleFieldChange('country')}
                 onBlur={handleFieldBlur('country')}
@@ -291,7 +296,7 @@ export function AddressManager({ user, addresses, onAddressesChange }) {
               <FormField
                 id="ao-addr-line1"
                 name="line1"
-                label="Street Address"
+                label="Street address"
                 value={formValues.line1}
                 onChange={handleFieldChange('line1')}
                 onBlur={handleFieldBlur('line1')}
@@ -304,7 +309,7 @@ export function AddressManager({ user, addresses, onAddressesChange }) {
               <FormField
                 id="ao-addr-line2"
                 name="line2"
-                label="Apt, Suite, Building"
+                label="Apt, suite, unit, building, floor, etc."
                 value={formValues.line2}
                 onChange={handleFieldChange('line2')}
                 placeholder="Apt 4B"
@@ -339,7 +344,7 @@ export function AddressManager({ user, addresses, onAddressesChange }) {
               <FormField
                 id="ao-addr-postal"
                 name="postalCode"
-                label="Postal / ZIP Code"
+                label="ZIP / Postal Code"
                 value={formValues.postalCode}
                 onChange={handleFieldChange('postalCode')}
                 onBlur={handleFieldBlur('postalCode')}
@@ -351,7 +356,7 @@ export function AddressManager({ user, addresses, onAddressesChange }) {
               <FormField
                 id="ao-addr-instructions"
                 name="instructions"
-                label="Delivery Instructions"
+                label="Delivery instructions"
                 value={formValues.instructions}
                 onChange={handleFieldChange('instructions')}
                 placeholder="Gate code, drop-off location, etc."
@@ -366,135 +371,139 @@ export function AddressManager({ user, addresses, onAddressesChange }) {
                     checked={formValues.isDefault}
                     onChange={handleFieldChange('isDefault')}
                   />
-                  Set as default shipping address
+                  Make this my default address
                 </label>
               </div>
             </div>
 
             <div className="ao-form-actions">
-              <Button type="button" variant="outline" size="md" onClick={closeForm}>
+              <button
+                type="button"
+                className="ao-amz-btn-secondary"
+                onClick={closeForm}
+              >
                 Cancel
-              </Button>
-              <Button type="submit" variant="primary" size="md">
-                {editingId ? 'Save Address' : 'Add Address'}
-              </Button>
+              </button>
+              <button type="submit" className="ao-amz-btn-primary">
+                {editingId ? 'Save changes' : 'Add address'}
+              </button>
             </div>
           </form>
         </div>
       )}
 
-      {sortedAddresses.length === 0 ? (
-        <div className="ao-empty-state">
-          <h4 className="ao-empty-title">No saved addresses yet</h4>
-          <p className="ao-empty-desc">
-            Add a shipping address to speed up checkout and manage your delivery destinations.
-          </p>
-          {!isFormOpen && (
-            <Button type="button" variant="primary" size="md" onClick={openAddForm}>
-              + Add Your First Address
-            </Button>
-          )}
-        </div>
-      ) : (
-        <div className="ao-address-grid">
-          {sortedAddresses.map((address) => (
-            <article
-              key={address.id}
-              className={`ao-address-card ${
-                address.isDefault ? 'ao-address-card--default' : ''
-              }`.trim()}
-            >
-              <div>
-                <div className="ao-address-card-header">
-                  <div className="ao-address-badges">
-                    <Badge tone="default">{address.label}</Badge>
-                    {address.isDefault && <Badge tone="success">Default</Badge>}
+      <div className="ao-amz-address-grid">
+        <button
+          type="button"
+          className="ao-amz-add-card"
+          onClick={openAddForm}
+          aria-label="Add address"
+        >
+          <span className="ao-amz-add-plus" aria-hidden="true">+</span>
+          <span className="ao-amz-add-label">Add address</span>
+        </button>
+
+        {sortedAddresses.map((address) => (
+          <article
+            key={address.id}
+            className={`ao-amz-address-card ${
+              address.isDefault ? 'ao-amz-address-card--default' : ''
+            }`.trim()}
+          >
+            {address.isDefault ? (
+              <div className="ao-amz-default-banner">
+                <span className="ao-amz-default-text">Default:</span>
+                <span className="ao-amz-label-tag">{address.label}</span>
+              </div>
+            ) : (
+              <div className="ao-amz-card-top-bar">
+                <span className="ao-amz-label-tag">{address.label}</span>
+              </div>
+            )}
+
+            <div className="ao-amz-card-body">
+              <h4 className="ao-amz-recipient">{address.fullName}</h4>
+              <p className="ao-amz-lines">
+                {address.line1}
+                {address.line2 ? `, ${address.line2}` : ''}
+                <br />
+                {address.city}, {address.state} {address.postalCode}
+                <br />
+                {address.country}
+                <br />
+                Phone number: {address.phone}
+              </p>
+
+              {address.instructions && (
+                <p className="ao-amz-note">
+                  Delivery instructions: {address.instructions}
+                </p>
+              )}
+            </div>
+
+            <div className="ao-amz-card-footer">
+              {confirmDeleteId === address.id ? (
+                <div className="ao-delete-confirm">
+                  <span>Delete this address?</span>
+                  <div className="ao-delete-confirm-btns">
+                    <button
+                      type="button"
+                      className="ao-amz-btn-secondary ao-amz-btn-xs"
+                      onClick={() => setConfirmDeleteId(null)}
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      className="ao-amz-btn-danger ao-amz-btn-xs"
+                      onClick={() => handleConfirmDelete(address)}
+                    >
+                      Confirm Delete
+                    </button>
                   </div>
                 </div>
-
-                <h4 className="ao-address-recipient">{address.fullName}</h4>
-                <p className="ao-address-lines">
-                  {address.line1}
-                  {address.line2 ? `, ${address.line2}` : ''}
-                  <br />
-                  {address.city}, {address.state} {address.postalCode}
-                  <br />
-                  {address.country}
-                  <br />
-                  Phone: {address.phone}
-                </p>
-
-                {address.instructions && (
-                  <p className="ao-address-note">Note: {address.instructions}</p>
-                )}
-              </div>
-
-              <div className="ao-address-actions">
-                {confirmDeleteId === address.id ? (
-                  <div className="ao-delete-confirm">
-                    <span>Delete this address?</span>
-                    <div className="ao-delete-confirm-btns">
-                      <Button
+              ) : (
+                <div className="ao-amz-action-links">
+                  <button
+                    type="button"
+                    className="ao-amz-link"
+                    onClick={() => openEditForm(address)}
+                  >
+                    Edit
+                  </button>
+                  <span className="ao-amz-sep" aria-hidden="true">|</span>
+                  <button
+                    type="button"
+                    className="ao-amz-link"
+                    onClick={() => setConfirmDeleteId(address.id)}
+                  >
+                    Remove
+                  </button>
+                  {!address.isDefault && (
+                    <>
+                      <span className="ao-amz-sep" aria-hidden="true">|</span>
+                      <button
                         type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setConfirmDeleteId(null)}
-                      >
-                        Cancel
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        size="sm"
-                        style={{
-                          backgroundColor: 'var(--color-danger)',
-                          borderColor: 'var(--color-danger)',
-                        }}
-                        onClick={() => handleConfirmDelete(address)}
-                      >
-                        Confirm Delete
-                      </Button>
-                    </div>
-                  </div>
-                ) : (
-                  <>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => openEditForm(address)}
-                    >
-                      Edit
-                    </Button>
-
-                    {!address.isDefault && (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
+                        className="ao-amz-link"
                         onClick={() => handleSetDefault(address)}
                       >
                         Set as Default
-                      </Button>
-                    )}
+                      </button>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+          </article>
+        ))}
+      </div>
 
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      style={{ color: 'var(--color-danger)', marginLeft: 'auto' }}
-                      onClick={() => setConfirmDeleteId(address.id)}
-                    >
-                      Delete
-                    </Button>
-                  </>
-                )}
-              </div>
-            </article>
-          ))}
-        </div>
+      {sortedAddresses.length === 0 && !isFormOpen && (
+        <p className="ao-amz-empty-hint">
+          No saved addresses yet. Click the <strong>Add address</strong> card above to add a delivery address.
+        </p>
       )}
-    </Card>
+    </section>
   );
 }
 

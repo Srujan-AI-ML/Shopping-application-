@@ -221,3 +221,65 @@ export function deriveNameFromEmail(email) {
     .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
     .join(' ');
 }
+
+
+/**
+ * Validates a 6-digit numeric OTP.
+ * @param {string} otp
+ */
+export function validateOtp(otp = '') {
+  const trimmed = (otp || '').trim();
+  if (!trimmed) {
+    return 'Please enter the 6-digit verification code.';
+  }
+  if (!/^\d{6}$/.test(trimmed)) {
+    return 'Verification code must be exactly 6 digits.';
+  }
+  return '';
+}
+
+/**
+ * Evaluates strong password criteria (8+ chars, upper, lower, number, special).
+ * @param {string} password
+ */
+export function getStrongPasswordChecks(password = '') {
+  return {
+    minLength: password.length >= 8,
+    hasUpper: /[A-Z]/.test(password),
+    hasLower: /[a-z]/.test(password),
+    hasNumber: /[0-9]/.test(password),
+    hasSpecial: /[^A-Za-z0-9]/.test(password),
+  };
+}
+
+/**
+ * Validates Reset Password form values.
+ * @param {{ newPassword: string, confirmPassword: string }} values
+ */
+export function validatePasswordReset(values) {
+  const errors = {};
+  const password = values.newPassword || '';
+  const checks = getStrongPasswordChecks(password);
+
+  if (!password) {
+    errors.newPassword = 'Please enter a new password.';
+  } else if (
+    !checks.minLength ||
+    !checks.hasUpper ||
+    !checks.hasLower ||
+    !checks.hasNumber ||
+    !checks.hasSpecial
+  ) {
+    errors.newPassword =
+      'Password must be at least 8 characters with uppercase, lowercase, number, and special character.';
+  }
+
+  const confirmPassword = values.confirmPassword || '';
+  if (!confirmPassword) {
+    errors.confirmPassword = 'Please confirm your new password.';
+  } else if (confirmPassword !== password) {
+    errors.confirmPassword = 'Passwords do not match.';
+  }
+
+  return errors;
+}

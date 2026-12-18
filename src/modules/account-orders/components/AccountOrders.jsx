@@ -1,29 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { useStore } from '../../../shared/context/StoreContext.jsx';
 import { AuthForms } from './AuthForms.jsx';
 import { AccountDashboard } from './AccountDashboard.jsx';
-import { DEMO_USER_ID } from '../utils/accountStorage.js';
-import { getSampleWishlistProducts } from '../utils/orderData.js';
 
 export function AccountOrders() {
-  const { isAuthenticated, user, wishlist, toggleWishlist } = useStore();
+  const { isAuthenticated, user } = useStore();
   const [authBanner, setAuthBanner] = useState(null);
-  const seededWishlistRef = useRef(false);
-
-  // Pre-populate sample wishlist items once for the default demo account if wishlist starts empty.
-  useEffect(() => {
-    if (
-      !seededWishlistRef.current &&
-      isAuthenticated &&
-      user?.id === DEMO_USER_ID &&
-      wishlist.length === 0
-    ) {
-      seededWishlistRef.current = true;
-      getSampleWishlistProducts().forEach((product) => {
-        toggleWishlist(product);
-      });
-    }
-  }, [isAuthenticated, user?.id, wishlist.length, toggleWishlist]);
 
   const handleAuthSuccess = (signedInUser) => {
     setAuthBanner({

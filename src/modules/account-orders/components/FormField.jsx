@@ -7,6 +7,7 @@ export function FormField({
   id,
   name,
   label,
+  labelAction = null,
   type = 'text',
   value,
   onChange,
@@ -31,10 +32,13 @@ export function FormField({
 
   return (
     <div className={`ao-field ${className}`.trim()}>
-      <label className="ao-label" htmlFor={id}>
-        {label}
-        {optional && <span className="ao-label-optional">(Optional)</span>}
-      </label>
+      <div className="ao-label-row">
+        <label className="ao-label" htmlFor={id}>
+          {label}
+          {optional && <span className="ao-label-optional">(Optional)</span>}
+        </label>
+        {labelAction}
+      </div>
 
       <div className="ao-input-group">
         <input
