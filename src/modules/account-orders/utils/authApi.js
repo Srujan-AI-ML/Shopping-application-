@@ -57,3 +57,8 @@ export function confirmPasswordReset({ resetToken, newPassword, confirmPassword 
     confirmPassword,
   });
 }
+
+
+export function authenticateWithGoogle({ credential, mode = 'signin' }) {
+  return postJson('/api/auth/google', { credential, mode });
+}

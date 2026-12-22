@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Button } from '../../../shared/components';
 import { useStore } from '../../../shared/context/StoreContext.jsx';
 import { FormField } from './FormField.jsx';
+import { GoogleAuthButton } from './GoogleAuthButton.jsx';
 import {
   getPasswordChecks,
   getPasswordStrength,
@@ -216,6 +217,23 @@ export function CreateAccountForm({ onSwitchToSignIn, onSuccess }) {
       <Button type="submit" variant="primary" size="lg" style={{ width: '100%' }}>
         Create Account
       </Button>
+
+      <GoogleAuthButton
+        mode="signup"
+        onSuccess={(googleUser) => {
+          const userPayload = {
+            id: `google-${googleUser.sub}`,
+            sub: googleUser.sub,
+            name: googleUser.name,
+            email: googleUser.email,
+            emailVerified: Boolean(googleUser.emailVerified),
+            picture: googleUser.picture || '',
+            provider: 'google',
+          };
+          login(userPayload);
+          onSuccess?.(userPayload);
+        }}
+      />
 
       {onSwitchToSignIn && (
         <div className="ao-demo-box" style={{ justifyContent: 'center' }}>

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Button } from '../../../shared/components';
 import { useStore } from '../../../shared/context/StoreContext.jsx';
 import { FormField } from './FormField.jsx';
+import { GoogleAuthButton } from './GoogleAuthButton.jsx';
 import { deriveNameFromEmail, validateSignIn } from '../utils/validation.js';
 import {
   DEMO_USER_EMAIL,
@@ -189,6 +190,23 @@ export function SignInForm({
       <Button type="submit" variant="primary" size="lg" style={{ width: '100%' }}>
         Sign In
       </Button>
+
+      <GoogleAuthButton
+        mode="signin"
+        onSuccess={(googleUser) => {
+          const userPayload = {
+            id: `google-${googleUser.sub}`,
+            sub: googleUser.sub,
+            name: googleUser.name,
+            email: googleUser.email,
+            emailVerified: Boolean(googleUser.emailVerified),
+            picture: googleUser.picture || '',
+            provider: 'google',
+          };
+          login(userPayload);
+          onSuccess?.(userPayload);
+        }}
+      />
 
       <div className="ao-demo-box">
         <span className="ao-demo-text">
