@@ -20,12 +20,12 @@ export function AuthForms({ initialMode = 'signin', onAuthSuccess }) {
           <>
             <div className="ao-auth-header">
               <h2 className="ao-auth-title">
-                {isSignIn ? 'Sign in to your account' : 'Create your account'}
+                {isSignIn ? 'Sign in to Norment' : 'Create your Norment account'}
               </h2>
               <p className="ao-auth-subtitle">
                 {isSignIn
                   ? 'Access your profile details, saved shipping addresses, and orders.'
-                  : 'Join ShopSphere to manage delivery addresses and track purchases.'}
+                  : 'Join Norment to manage delivery addresses and track purchases.'}
               </p>
             </div>
 

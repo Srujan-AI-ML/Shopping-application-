@@ -1,57 +1,49 @@
 import React, { useEffect } from 'react';
+import { useStore } from '../../../shared/context/StoreContext.jsx';
 import {
-  calculateSubtotalCents,
-  formatCurrency,
-  formatCurrencyFromCents,
-  getItemCount,
-  getSelectedItems,
-} from '../utils/pricing.js';
-import { FreeShippingBar } from './FreeShippingBar.jsx';
-import { CloseIcon, MinusIcon, PlusIcon } from './Icons.jsx';
-import { ProductThumbnail } from './ProductThumbnail.jsx';
+  FREE_DELIVERY_THRESHOLD,
+  calculateOrderTotals,
+  formatINR,
+} from '../utils/formatters.js';
+import { CartIcon, CheckCircleIcon, CloseIcon } from './CardNetworkBadges.jsx';
 
 export function MiniCartDrawer({
   isOpen,
   onClose,
-  items,
-  onUpdateQuantity,
-  onRemoveItem,
-  onToggleSelect,
-  onGoToCart,
+  onViewCart,
   onProceedToCheckout,
 }) {
+  const { cart, cartCount, cartSubtotal, updateCartQuantity, removeFromCart } =
+    useStore();
+
   useEffect(() => {
     if (!isOpen) return undefined;
-    const handleKey = (e) => {
-      if (e.key === 'Escape') onClose();
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') onClose?.();
     };
-    window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
-  if (!isOpen) return null;
+  const totals = calculateOrderTotals({ subtotal: cartSubtotal });
 
-  const selectedItems = getSelectedItems(items);
-  const selectedCount = getItemCount(selectedItems);
-  const subtotalCents = calculateSubtotalCents(selectedItems);
+  if (!isOpen) return null;
 
   return (
     <div
       className="cc-drawer-backdrop"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose?.();
+      }}
       role="dialog"
       aria-modal="true"
-      aria-label="Shopping cart quick view"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+      aria-label="Shopping Cart Drawer"
     >
-      <aside className="cc-drawer">
-        <div className="cc-drawer__header">
-          <div>
-            <h2 className="cc-drawer__title">Your Cart</h2>
-            <p className="cc-drawer__subtitle">
-              {selectedCount} selected {selectedCount === 1 ? 'item' : 'items'}
-            </p>
+      <div className="cc-drawer-panel">
+        <div className="cc-drawer-header">
+          <div className="cc-drawer-title-group">
+            <CartIcon size={18} />
+            <h2>Shopping Cart ({cartCount})</h2>
           </div>
           <button
             type="button"
@@ -59,122 +51,147 @@ export function MiniCartDrawer({
             onClick={onClose}
             aria-label="Close mini cart"
           >
-            <CloseIcon size={20} />
+            <CloseIcon size={18} />
           </button>
         </div>
 
-        <div className="cc-drawer__body">
-          {items.length > 0 && <FreeShippingBar subtotalCents={subtotalCents} />}
+        <div className="cc-drawer-shipping-bar">
+          {totals.qualifiesForFreeDelivery ? (
+            <div className="cc-free-shipping-status cc-text-success">
+              <CheckCircleIcon size={15} />
+              <span>Your order qualifies for FREE Delivery.</span>
+            </div>
+          ) : (
+            <div className="cc-free-shipping-status">
+              <span>
+                Add <strong className="cc-tabular">{formatINR(totals.amountToFreeDelivery)}</strong> more
+                for FREE Delivery (min {formatINR(FREE_DELIVERY_THRESHOLD)}).
+              </span>
+            </div>
+          )}
+          <div className="cc-progress-track">
+            <div
+              className={`cc-progress-fill ${totals.qualifiesForFreeDelivery ? 'is-complete' : ''}`}
+              style={{ width: `${totals.freeDeliveryProgress}%` }}
+            />
+          </div>
+        </div>
 
-          {items.length === 0 ? (
-            <div className="cc-drawer__empty">
-              <p>Your cart is currently empty.</p>
+        <div className="cc-drawer-body">
+          {cart.length === 0 ? (
+            <div className="cc-drawer-empty">
+              <p>Your shopping cart is empty.</p>
               <button
                 type="button"
-                className="cc-btn cc-btn--secondary"
-                onClick={onGoToCart}
+                className="cc-btn cc-btn-secondary"
+                onClick={onClose}
               >
-                View Cart Page
+                Continue shopping
               </button>
             </div>
           ) : (
-            <ul className="cc-drawer__list">
-              {items.map((item) => (
-                <li key={item.id} className="cc-drawer-item">
-                  <input
-                    type="checkbox"
-                    className="cc-checkbox cc-drawer-item__check"
-                    checked={item.selected !== false}
-                    onChange={() => onToggleSelect(item.id)}
-                    aria-label={`Select ${item.title}`}
-                  />
-                  <ProductThumbnail
-                    src={item.image}
-                    alt={item.title}
-                    fallbackIcon={item.fallbackIcon}
-                    size="sm"
-                  />
-                  <div className="cc-drawer-item__info">
-                    <p className="cc-drawer-item__title">{item.title}</p>
-                    <p className="cc-drawer-item__price">
-                      {formatCurrency(item.price)}
-                    </p>
-                    <div className="cc-drawer-item__controls">
-                      <div className="cc-stepper" aria-label="Adjust quantity">
+            <ul className="cc-drawer-items">
+              {cart.map((item) => {
+                const unitPrice = item.product.discountPrice ?? item.product.price;
+                const variantText = Object.entries(item.selectedVariants || {})
+                  .map(([k, v]) => `${k}: ${v}`)
+                  .join(' · ');
+                const itemKey = `${item.product.id}-${JSON.stringify(item.selectedVariants || {})}`;
+
+                return (
+                  <li key={itemKey} className="cc-drawer-item">
+                    <img
+                      src={item.product.images?.[0]}
+                      alt={item.product.title}
+                      className="cc-drawer-thumb"
+                    />
+                    <div className="cc-drawer-item-info">
+                      <p className="cc-drawer-item-title">{item.product.title}</p>
+                      {variantText && (
+                        <p className="cc-drawer-item-variant">{variantText}</p>
+                      )}
+                      <p className="cc-drawer-item-price cc-tabular">
+                        {formatINR(unitPrice)}
+                      </p>
+                      <div className="cc-drawer-item-controls">
+                        <div className="cc-qty-stepper cc-qty-stepper-sm">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateCartQuantity(
+                                item.product.id,
+                                item.quantity - 1,
+                                item.selectedVariants
+                              )
+                            }
+                            aria-label={`Decrease quantity for ${item.product.title}`}
+                          >
+                            −
+                          </button>
+                          <span className="cc-tabular">{item.quantity}</span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateCartQuantity(
+                                item.product.id,
+                                item.quantity + 1,
+                                item.selectedVariants
+                              )
+                            }
+                            aria-label={`Increase quantity for ${item.product.title}`}
+                          >
+                            +
+                          </button>
+                        </div>
                         <button
                           type="button"
-                          className="cc-stepper__btn"
+                          className="cc-link-btn cc-text-xs"
                           onClick={() =>
-                            item.quantity > 1
-                              ? onUpdateQuantity(item.id, item.quantity - 1)
-                              : onRemoveItem(item.id)
+                            removeFromCart(item.product.id, item.selectedVariants)
                           }
-                          aria-label={`Decrease quantity of ${item.title}`}
                         >
-                          <MinusIcon size={13} />
-                        </button>
-                        <span className="cc-stepper__val">{item.quantity}</span>
-                        <button
-                          type="button"
-                          className="cc-stepper__btn"
-                          disabled={item.quantity >= 10}
-                          onClick={() =>
-                            onUpdateQuantity(
-                              item.id,
-                              Math.min(10, item.quantity + 1)
-                            )
-                          }
-                          aria-label={`Increase quantity of ${item.title}`}
-                        >
-                          <PlusIcon size={13} />
+                          Delete
                         </button>
                       </div>
-                      <button
-                        type="button"
-                        className="cc-link-btn"
-                        onClick={() => onRemoveItem(item.id)}
-                      >
-                        Delete
-                      </button>
                     </div>
-                  </div>
-                </li>
-              ))}
+                  </li>
+                );
+              })}
             </ul>
           )}
         </div>
 
-        <div className="cc-drawer__footer">
-          <div className="cc-drawer__subtotal-row">
-            <span>Subtotal ({selectedCount} selected):</span>
-            <strong className="cc-price-red">
-              {formatCurrencyFromCents(subtotalCents)}
-            </strong>
+        {cart.length > 0 && (
+          <div className="cc-drawer-footer">
+            <div className="cc-drawer-subtotal-row">
+              <span>Subtotal ({cartCount} items):</span>
+              <strong className="cc-tabular">{formatINR(totals.subtotal)}</strong>
+            </div>
+            <div className="cc-drawer-actions">
+              <button
+                type="button"
+                className="cc-btn cc-btn-primary cc-btn-full"
+                onClick={() => {
+                  onClose?.();
+                  onProceedToCheckout?.();
+                }}
+              >
+                Proceed to Buy
+              </button>
+              <button
+                type="button"
+                className="cc-btn cc-btn-secondary cc-btn-full"
+                onClick={() => {
+                  onClose?.();
+                  onViewCart?.();
+                }}
+              >
+                View Full Cart
+              </button>
+            </div>
           </div>
-          <button
-            type="button"
-            className="cc-btn cc-btn--primary cc-btn--block"
-            disabled={selectedCount === 0}
-            onClick={() => {
-              onClose();
-              onProceedToCheckout();
-            }}
-          >
-            Proceed to Checkout ({selectedCount}{' '}
-            {selectedCount === 1 ? 'item' : 'items'})
-          </button>
-          <button
-            type="button"
-            className="cc-btn cc-btn--outline cc-btn--block"
-            onClick={() => {
-              onClose();
-              onGoToCart();
-            }}
-          >
-            Go to Full Cart
-          </button>
-        </div>
-      </aside>
+        )}
+      </div>
     </div>
   );
 }

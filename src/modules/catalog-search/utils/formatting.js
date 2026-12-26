@@ -1,6 +1,5 @@
 /**
  * Formatting and product field helper utilities for Norment Catalog & Search.
- * Uses only the real fields present in src/shared/mockData/products.js.
  */
 
 import { tokenize } from './fuzzyMatch.js';
@@ -31,8 +30,7 @@ export function getDiscountPercent(product) {
 }
 
 /**
- * Splits a numeric price into formatted whole dollars and 2-digit cents
- * for Amazon-style large-whole + superscript-decimal price display.
+ * Splits a numeric INR price into formatted whole rupees and optional 2-digit paise.
  * @param {number} amount
  * @returns {{ whole: string, cents: string }}
  */
@@ -40,7 +38,7 @@ export function splitPriceParts(amount) {
   const fixed = Number(amount || 0).toFixed(2);
   const [wholeRaw, cents] = fixed.split('.');
   return {
-    whole: Number(wholeRaw).toLocaleString('en-US'),
+    whole: Number(wholeRaw).toLocaleString('en-IN'),
     cents,
   };
 }
@@ -51,7 +49,7 @@ export function splitPriceParts(amount) {
  * @returns {string}
  */
 export function formatReviewCount(count) {
-  return Number(count || 0).toLocaleString('en-US');
+  return Number(count || 0).toLocaleString('en-IN');
 }
 
 /**

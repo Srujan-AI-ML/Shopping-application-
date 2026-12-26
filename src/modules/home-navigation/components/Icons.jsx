@@ -4,7 +4,7 @@ export function BrandLogo({ compact = false }) {
   return (
     <span className="hn-logo-wrap">
       <span className="hn-logo-text" style={compact ? { fontSize: '1.08rem' } : undefined}>
-        Shop<span className="hn-logo-text-accent">Sphere</span>
+        Nor<span className="hn-logo-text-accent">ment</span>
       </span>
       <svg
         className="hn-logo-smile"

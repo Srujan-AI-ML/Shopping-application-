@@ -18,7 +18,7 @@ export function ProductScroller({
   title,
   actionLabel = 'See all deals',
   products,
-  currencyCode = 'USD',
+  currencyCode = 'INR',
   onActionClick,
   onAddToCart,
   onSelectProduct,

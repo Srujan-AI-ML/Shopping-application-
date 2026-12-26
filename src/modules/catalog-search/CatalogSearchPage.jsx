@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { products } from '../../shared/mockData/products.js';
+import { useStore } from '../../shared/context/StoreContext.jsx';
 import { useCatalogFilters } from './hooks/useCatalogFilters.js';
 import { SearchBar } from './components/SearchBar.jsx';
 import { FilterSidebar } from './components/FilterSidebar.jsx';
@@ -11,15 +11,26 @@ import { SimilarProducts } from './components/SimilarProducts.jsx';
 
 /**
  * Top-level Norment Catalog & Search page component.
- * Composes SearchBar, FilterSidebar, SortBar, ProductGrid (with loading skeletons),
- * Pagination, EmptyResults, and SimilarProducts fallback sections.
+ * Powered by live Supabase catalog from StoreContext.
  */
 export function CatalogSearchPage({
   onSelectProduct = undefined,
   initialCategory = 'All',
+  initialQuery = '',
+  initialMode = '',
+  initialSort = 'featured',
+  initialPage = 1,
+  initialMinPrice = '',
+  initialMaxPrice = '',
+  initialMinRating = 0,
+  initialInStock = false,
+  initialBrands = [],
+  onUrlSync = undefined,
+  hideSearchHeader = false,
   defaultPageSize = 24,
   defaultViewMode = 'grid',
 }) {
+  const { products, productsLoading } = useStore();
   const [isMobileFiltersOpen, setIsMobileFiltersOpen] = useState(false);
 
   const {
@@ -61,14 +72,26 @@ export function CatalogSearchPage({
     searchOriginalInstead,
   } = useCatalogFilters(products, {
     initialCategory,
+    initialQuery,
+    initialMode,
+    initialSort,
+    initialPage,
+    initialMinPrice,
+    initialMaxPrice,
+    initialMinRating,
+    initialInStock,
+    initialBrands,
+    onUrlSync,
     defaultPageSize,
     defaultViewMode,
   });
 
+  const combinedLoading = productsLoading || isLoading;
+
   const showFewResultsRecommendations =
     searchResults.total > 0 &&
     searchResults.total < 4 &&
-    (isLoading || similarFallback.items.length > 0);
+    (combinedLoading || similarFallback.items.length > 0);
 
   const fewResultsHeading =
     similarFallback.sourceStep === 'popular'
@@ -86,19 +109,21 @@ export function CatalogSearchPage({
       data-module="catalog-search"
       aria-label="Norment Catalog and Search"
     >
-      <SearchBar
-        products={products}
-        categories={allCategories}
-        inputValue={inputValue}
-        onInputChange={setInputValue}
-        categoryScope={categoryScope}
-        onCategoryScopeChange={changeCategoryScope}
-        onSubmitSearch={submitSearch}
-        recentSearches={recentSearches}
-        onRemoveRecentSearch={removeRecentSearch}
-        onClearRecentSearches={clearRecentSearches}
-        onResetHome={resetAll}
-      />
+      {!hideSearchHeader && (
+        <SearchBar
+          products={products}
+          categories={allCategories}
+          inputValue={inputValue}
+          onInputChange={setInputValue}
+          categoryScope={categoryScope}
+          onCategoryScopeChange={changeCategoryScope}
+          onSubmitSearch={submitSearch}
+          recentSearches={recentSearches}
+          onRemoveRecentSearch={removeRecentSearch}
+          onClearRecentSearches={clearRecentSearches}
+          onResetHome={resetAll}
+        />
+      )}
 
       <SortBar
         startItem={searchResults.startItem}
@@ -178,7 +203,7 @@ export function CatalogSearchPage({
         />
 
         <div className="nrm-results-column">
-          {searchResults.total === 0 ? (
+          {!combinedLoading && searchResults.total === 0 ? (
             <EmptyResults
               activeQuery={submittedQuery}
               didYouMean={searchResults.didYouMean}
@@ -187,7 +212,7 @@ export function CatalogSearchPage({
               similarSourceStep={similarFallback.sourceStep}
               similarMatchedCategory={similarFallback.matchedCategory}
               viewMode={viewMode}
-              isLoading={isLoading}
+              isLoading={combinedLoading}
               onAcceptDidYouMean={(suggestion) => submitSearch(suggestion)}
               onClearFilters={clearFilters}
               onClearAll={resetAll}
@@ -199,12 +224,12 @@ export function CatalogSearchPage({
                 products={searchResults.items}
                 highlightQuery={searchResults.effectiveQuery}
                 viewMode={viewMode}
-                isLoading={isLoading}
+                isLoading={combinedLoading}
                 skeletonCount={Math.min(pageSize, 8)}
                 onSelectProduct={onSelectProduct}
               />
 
-              {!isLoading && (
+              {!combinedLoading && (
                 <Pagination
                   page={searchResults.page}
                   totalPages={searchResults.totalPages}
@@ -222,7 +247,7 @@ export function CatalogSearchPage({
                   subtext={fewResultsSubtext}
                   highlightQuery={searchResults.effectiveQuery}
                   viewMode={viewMode}
-                  isLoading={isLoading}
+                  isLoading={combinedLoading}
                   skeletonCount={4}
                   onSelectProduct={onSelectProduct}
                 />

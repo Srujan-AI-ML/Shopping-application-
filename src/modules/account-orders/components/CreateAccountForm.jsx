@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Button } from '../../../shared/components';
 import { useStore } from '../../../shared/context/StoreContext.jsx';
+import { registerAccount } from '../../../shared/utils/api.js';
 import { FormField } from './FormField.jsx';
 import { GoogleAuthButton } from './GoogleAuthButton.jsx';
 import {
@@ -28,6 +29,7 @@ export function CreateAccountForm({ onSwitchToSignIn, onSuccess }) {
   const [touched, setTouched] = useState({});
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
   const passwordChecks = getPasswordChecks(values.password);
   const strength = getPasswordStrength(values.password);
@@ -55,7 +57,7 @@ export function CreateAccountForm({ onSwitchToSignIn, onSuccess }) {
     setErrors((prev) => ({ ...prev, [field]: nextErrors[field] || '' }));
   };
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
     const validationErrors = validateCreateAccount(values);
 
@@ -84,16 +86,36 @@ export function CreateAccountForm({ onSwitchToSignIn, onSuccess }) {
       return;
     }
 
-    const newUser = registerUser(values);
-    setRememberedEmail(newUser.email);
-    login({
-      id: newUser.id,
-      name: newUser.name,
-      email: newUser.email,
-      phone: newUser.phone,
-      memberSince: newUser.memberSince,
-    });
-    onSuccess?.(newUser);
+    setSubmitting(true);
+    setFormError('');
+    try {
+      const data = await registerAccount({
+        fullName: values.fullName.trim(),
+        email: normalizedEmail,
+        phone: values.phone.trim(),
+        password: values.password,
+      });
+      setRememberedEmail(data.user.email);
+      login(data.user, data.token);
+      onSuccess?.(data.user);
+    } catch (err) {
+      if (err?.status) {
+        setFormError(err.message);
+        return;
+      }
+      const newUser = registerUser(values);
+      setRememberedEmail(newUser.email);
+      login({
+        id: newUser.id,
+        name: newUser.name,
+        email: newUser.email,
+        phone: newUser.phone,
+        memberSince: newUser.memberSince,
+      });
+      onSuccess?.(newUser);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -214,23 +236,30 @@ export function CreateAccountForm({ onSwitchToSignIn, onSuccess }) {
         required
       />
 
-      <Button type="submit" variant="primary" size="lg" style={{ width: '100%' }}>
-        Create Account
+      <Button
+        type="submit"
+        variant="primary"
+        size="lg"
+        disabled={submitting}
+        style={{ width: '100%' }}
+      >
+        {submitting ? 'Creating Account...' : 'Create Account'}
       </Button>
 
       <GoogleAuthButton
         mode="signup"
-        onSuccess={(googleUser) => {
+        onSuccess={(googleUser, token) => {
           const userPayload = {
-            id: `google-${googleUser.sub}`,
+            ...googleUser,
+            id: googleUser.id || `google-${googleUser.sub}`,
             sub: googleUser.sub,
-            name: googleUser.name,
+            name: googleUser.fullName || googleUser.name,
             email: googleUser.email,
             emailVerified: Boolean(googleUser.emailVerified),
-            picture: googleUser.picture || '',
+            picture: googleUser.picture || googleUser.avatar || '',
             provider: 'google',
           };
-          login(userPayload);
+          login(userPayload, token);
           onSuccess?.(userPayload);
         }}
       />
@@ -238,7 +267,7 @@ export function CreateAccountForm({ onSwitchToSignIn, onSuccess }) {
       {onSwitchToSignIn && (
         <div className="ao-demo-box" style={{ justifyContent: 'center' }}>
           <span className="ao-demo-text">
-            Already have a ShopSphere account?{' '}
+            Already have a Norment account?{' '}
             <button type="button" className="ao-link-btn" onClick={onSwitchToSignIn}>
               Sign In
             </button>

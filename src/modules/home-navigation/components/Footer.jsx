@@ -51,7 +51,7 @@ export function Footer({
             <button
               type="button"
               className="hn-nav-item hn-logo-btn"
-              aria-label="ShopSphere Home"
+              aria-label="Norment Home"
               onClick={() => {
                 onResetHome();
                 handleBackToTop();
@@ -93,7 +93,7 @@ export function Footer({
           </div>
 
           <p className="hn-footer-copy">
-            &copy; {new Date().getFullYear()} ShopSphere. All rights reserved. Demo storefront UI for Home &amp; Navigation module.
+            &copy; {new Date().getFullYear()} Norment. All rights reserved.
           </p>
         </div>
       </div>

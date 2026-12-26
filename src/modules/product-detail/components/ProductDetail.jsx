@@ -1,12 +1,15 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { products } from '../../../shared/mockData/products.js';
 import { useStore } from '../../../shared/context/StoreContext.jsx';
 import { Badge, Button, Card } from '../../../shared/components/index.ts';
 
 const LOW_STOCK_THRESHOLD = 20;
 
 function formatPrice(amount) {
-  return `$${Number(amount).toFixed(2)}`;
+  const num = Number(amount || 0);
+  return `₹${num.toLocaleString('en-IN', {
+    minimumFractionDigits: Number.isInteger(num) ? 0 : 2,
+    maximumFractionDigits: 2,
+  })}`;
 }
 
 function getStockStatus(stock) {
@@ -58,24 +61,57 @@ function StarRating({ rating = 0 }) {
 }
 
 /**
- * Phase 1 Product Detail view.
- * Resolves `product` prop -> `productId` lookup -> `products[0]` fallback.
+ * Norment Product Detail view powered by live Supabase catalog via StoreContext.
  */
-export function ProductDetail({ product = undefined, productId = undefined } = {}) {
-  const { addToCart, cart, toggleWishlist, isInWishlist } = useStore();
+export function ProductDetail({
+  product = undefined,
+  productId = undefined,
+  onBuyNow = undefined,
+  onBackToCatalog = undefined,
+} = {}) {
+  const {
+    products,
+    productsLoading,
+    getProductById,
+    addToCart,
+    cart,
+    toggleWishlist,
+    isInWishlist,
+  } = useStore();
 
-  const activeProduct = useMemo(() => {
+  const [fetchedProduct, setFetchedProduct] = useState(null);
+  const [fetchingSingle, setFetchingSingle] = useState(false);
+
+  const matchedFromStore = useMemo(() => {
     if (product && typeof product === 'object' && product.id) {
       return product;
     }
     if (productId) {
-      const matched = products.find((item) => item.id === productId);
-      if (matched) {
-        return matched;
-      }
+      return products.find((item) => item.id === productId || item.asin === productId) || null;
     }
-    return products[0];
-  }, [product, productId]);
+    return products[0] || null;
+  }, [product, productId, products]);
+
+  useEffect(() => {
+    if (matchedFromStore || !productId) {
+      setFetchedProduct(null);
+      return undefined;
+    }
+    let cancelled = false;
+    setFetchingSingle(true);
+    getProductById(productId)
+      .then((found) => {
+        if (!cancelled) setFetchedProduct(found || null);
+      })
+      .finally(() => {
+        if (!cancelled) setFetchingSingle(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [matchedFromStore, productId, getProductById]);
+
+  const activeProduct = matchedFromStore || fetchedProduct;
 
   const stockCount = typeof activeProduct?.stock === 'number' ? activeProduct.stock : 0;
   const stockStatus = getStockStatus(stockCount);
@@ -122,7 +158,32 @@ export function ProductDetail({ product = undefined, productId = undefined } = {
   }, [cart, activeProduct?.id]);
 
   if (!activeProduct) {
-    return null;
+    if (productsLoading || fetchingSingle) {
+      return (
+        <section className="pd-module" data-module="product-detail" aria-label="Product Details">
+          <Card className="pd-card" padding="var(--space-6)">
+            <p className="pd-description">Loading product details...</p>
+          </Card>
+        </section>
+      );
+    }
+    return (
+      <section className="pd-module" data-module="product-detail" aria-label="Product Details">
+        <Card className="pd-card" padding="var(--space-6)">
+          <h2 className="pd-title">Product not found</h2>
+          <p className="pd-description">
+            We couldn&apos;t find that item in the Norment catalog.
+          </p>
+          {onBackToCatalog && (
+            <div style={{ marginTop: 'var(--space-4)' }}>
+              <Button type="button" variant="primary" onClick={onBackToCatalog}>
+                Browse Catalog
+              </Button>
+            </div>
+          )}
+        </Card>
+      </section>
+    );
   }
 
   const primaryImage =
@@ -191,12 +252,29 @@ export function ProductDetail({ product = undefined, productId = undefined } = {
     }, 2000);
   };
 
+  const handleBuyNow = () => {
+    if (stockStatus.isOutOfStock) return;
+    addToCart(activeProduct, safeQuantity, defaultVariants);
+    onBuyNow?.({
+      product: activeProduct,
+      quantity: safeQuantity,
+      selectedVariants: defaultVariants,
+    });
+  };
+
   return (
     <section
       className="pd-module"
       data-module="product-detail"
       aria-label="Product Details"
     >
+      {onBackToCatalog && (
+        <div className="pd-breadcrumb-row">
+          <button type="button" className="pd-back-link" onClick={onBackToCatalog}>
+            ← Back to {activeProduct.category || 'Catalog'}
+          </button>
+        </div>
+      )}
       <Card className="pd-card" padding="var(--space-6)">
         <div className="pd-layout">
           {/* Left Column: Main Product Image */}
@@ -353,6 +431,19 @@ export function ProductDetail({ product = undefined, productId = undefined } = {
                       ? 'Added to Cart ✓'
                       : 'Add to Cart'}
                 </Button>
+
+                {onBuyNow && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="lg"
+                    disabled={stockStatus.isOutOfStock}
+                    onClick={handleBuyNow}
+                    className="pd-action-btn pd-buy-now-btn"
+                  >
+                    Buy Now
+                  </Button>
+                )}
 
                 <Button
                   type="button"

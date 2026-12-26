@@ -1,13 +1,17 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { SEARCH_CATEGORIES, matchesCategoryFilter } from '../data/navigationData.js';
 import { createProductPlaceholder, formatCurrency, splitHighlightParts } from '../utils/formatting.js';
+import { getAutocompleteSuggestions } from '../../catalog-search/utils/fuzzyMatch.js';
+import { useDebounce } from '../../catalog-search/hooks/useDebounce.js';
+import { useRecentSearches } from '../../catalog-search/hooks/useRecentSearches.js';
 import { ChevronDownIcon, CloseIcon, SearchIcon } from './Icons.jsx';
 
 export function SearchBar({
-  products,
+  products = [],
+  categories = [],
   query,
   category,
-  currencyCode,
+  currencyCode = 'INR',
   onQueryChange,
   onCategoryChange,
   onSubmitSearch,
@@ -18,20 +22,59 @@ export function SearchBar({
   const [isOpen, setIsOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const containerRef = useRef(null);
+  const debouncedQuery = useDebounce(query, 180);
+  const { recentSearches, addSearch, removeSearch } = useRecentSearches();
 
-  const suggestions = useMemo(() => {
-    const trimmed = query.trim().toLowerCase();
+  const categoryOptions = useMemo(() => {
+    const merged = categories.length > 0 ? categories : SEARCH_CATEGORIES.filter((c) => c !== 'All');
+    return ['All', ...Array.from(new Set(merged))];
+  }, [categories]);
+
+  const termSuggestions = useMemo(() => {
+    const trimmed = debouncedQuery.trim();
+    if (!trimmed) {
+      return recentSearches.slice(0, 4).map((term) => ({
+        kind: 'recent',
+        id: `recent-${term}`,
+        query: term,
+        categoryScope: category !== 'All' ? category : null,
+      }));
+    }
+    return getAutocompleteSuggestions(products, trimmed, category)
+      .slice(0, 5)
+      .map((item) => ({
+        ...item,
+        kind: 'query',
+      }));
+  }, [products, debouncedQuery, category, recentSearches]);
+
+  const productSuggestions = useMemo(() => {
+    const trimmed = debouncedQuery.trim().toLowerCase();
     const pool = products.filter((item) => matchesCategoryFilter(item, category));
     if (!trimmed) {
-      return pool.slice(0, 6);
+      return pool.slice(0, 4).map((product) => ({
+        kind: 'product',
+        id: `prod-${product.id}`,
+        product,
+      }));
     }
     return pool
       .filter((item) => {
         const haystack = `${item.title} ${item.brand} ${item.category}`.toLowerCase();
         return haystack.includes(trimmed);
       })
-      .slice(0, 7);
-  }, [products, query, category]);
+      .slice(0, 5)
+      .map((product) => ({
+        kind: 'product',
+        id: `prod-${product.id}`,
+        product,
+      }));
+  }, [products, debouncedQuery, category]);
+
+  const allItems = useMemo(
+    () => [...termSuggestions, ...productSuggestions],
+    [termSuggestions, productSuggestions]
+  );
 
   useEffect(() => {
     const handleOutsideClick = (event) => {
@@ -44,31 +87,50 @@ export function SearchBar({
     return () => document.removeEventListener('mousedown', handleOutsideClick);
   }, []);
 
-  const handleSubmit = (event) => {
-    event.preventDefault();
-    if (isOpen && activeIndex >= 0 && suggestions[activeIndex]) {
-      onSelectSuggestion(suggestions[activeIndex]);
-      setIsOpen(false);
-      setActiveIndex(-1);
-      return;
-    }
-    onSubmitSearch(query, category);
+  const triggerSearchSubmit = (rawQuery, nextCat) => {
+    const cleaned = String(rawQuery || '').trim();
+    if (cleaned) addSearch(cleaned);
+    onSubmitSearch(cleaned, nextCat);
     setIsOpen(false);
     setActiveIndex(-1);
   };
 
+  const handleSelectItem = (item) => {
+    if (item.kind === 'product') {
+      onSelectSuggestion(item.product);
+      setIsOpen(false);
+      setActiveIndex(-1);
+      return;
+    }
+    const nextCat = item.categoryScope || category;
+    onQueryChange(item.query);
+    triggerSearchSubmit(item.query, nextCat);
+  };
+
+  const handleSubmit = (event) => {
+    event.preventDefault();
+    if (isOpen && activeIndex >= 0 && allItems[activeIndex]) {
+      handleSelectItem(allItems[activeIndex]);
+      return;
+    }
+    triggerSearchSubmit(query, category);
+  };
+
   const handleKeyDown = (event) => {
+    if (event.key === 'Escape') {
+      setIsOpen(false);
+      setActiveIndex(-1);
+      return;
+    }
+    if (allItems.length === 0) return;
     if (event.key === 'ArrowDown') {
       event.preventDefault();
       setIsOpen(true);
-      setActiveIndex((prev) => (prev < suggestions.length - 1 ? prev + 1 : 0));
+      setActiveIndex((prev) => (prev < allItems.length - 1 ? prev + 1 : 0));
     } else if (event.key === 'ArrowUp') {
       event.preventDefault();
       setIsOpen(true);
-      setActiveIndex((prev) => (prev > 0 ? prev - 1 : suggestions.length - 1));
-    } else if (event.key === 'Escape') {
-      setIsOpen(false);
-      setActiveIndex(-1);
+      setActiveIndex((prev) => (prev > 0 ? prev - 1 : allItems.length - 1));
     }
   };
 
@@ -86,7 +148,7 @@ export function SearchBar({
                 setActiveIndex(-1);
               }}
             >
-              {SEARCH_CATEGORIES.map((cat) => (
+              {categoryOptions.map((cat) => (
                 <option key={cat} value={cat}>
                   {cat}
                 </option>
@@ -103,9 +165,9 @@ export function SearchBar({
           type="text"
           className="hn-search-input"
           value={query}
-          placeholder="Search ShopSphere products, brands, and deals..."
+          placeholder="Search Norment products, brands, and deals..."
           autoComplete="off"
-          aria-label="Search ShopSphere"
+          aria-label="Search Norment"
           aria-autocomplete="list"
           aria-expanded={isOpen}
           aria-controls={`${inputId}-listbox`}
@@ -143,29 +205,93 @@ export function SearchBar({
           id={`${inputId}-listbox`}
           className="hn-suggestions"
           role="listbox"
-          aria-label="Product suggestions"
+          aria-label="Product and query suggestions"
         >
-          {suggestions.length === 0 ? (
+          {allItems.length === 0 ? (
             <li className="hn-suggestion-empty">
               No matching products in &ldquo;{category}&rdquo; for &ldquo;{query}&rdquo;.
             </li>
           ) : (
-            suggestions.map((item, idx) => {
+            allItems.map((entry, idx) => {
+              if (entry.kind === 'recent' || entry.kind === 'query') {
+                return (
+                  <li
+                    key={entry.id}
+                    role="option"
+                    aria-selected={idx === activeIndex}
+                    className={`hn-suggestion-item${idx === activeIndex ? ' is-active' : ''}`}
+                    onMouseEnter={() => setActiveIndex(idx)}
+                    onMouseDown={(event) => {
+                      event.preventDefault();
+                      handleSelectItem(entry);
+                    }}
+                  >
+                    <span
+                      style={{
+                        width: 28,
+                        display: 'inline-flex',
+                        justifyContent: 'center',
+                        color: '#565959',
+                        flexShrink: 0,
+                      }}
+                      aria-hidden="true"
+                    >
+                      <SearchIcon size={15} />
+                    </span>
+                    <div className="hn-suggestion-body">
+                      <div className="hn-suggestion-title">
+                        {entry.kind === 'recent' ? (
+                          <span>{entry.query}</span>
+                        ) : (
+                          entry.segments?.map((seg, sIdx) =>
+                            seg.bold ? <strong key={sIdx}>{seg.text}</strong> : <span key={sIdx}>{seg.text}</span>
+                          )
+                        )}
+                      </div>
+                      <div className="hn-suggestion-meta">
+                        <span>{entry.kind === 'recent' ? 'Recent search' : 'Search suggestion'}</span>
+                        {entry.categoryScope && <span>in {entry.categoryScope}</span>}
+                      </div>
+                    </div>
+                    {entry.kind === 'recent' && (
+                      <button
+                        type="button"
+                        aria-label={`Remove ${entry.query}`}
+                        onMouseDown={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          removeSearch(entry.query);
+                        }}
+                        style={{
+                          border: 'none',
+                          background: 'transparent',
+                          color: '#565959',
+                          cursor: 'pointer',
+                          padding: '2px 6px',
+                          fontSize: '1rem',
+                        }}
+                      >
+                        ×
+                      </button>
+                    )}
+                  </li>
+                );
+              }
+
+              const item = entry.product;
               const titleParts = splitHighlightParts(item.title, query);
               const price = item.discountPrice ?? item.price;
               const imgSrc = item.images?.[0] || createProductPlaceholder(item.title);
               return (
                 <li
-                  key={item.id}
+                  key={entry.id}
                   role="option"
                   aria-selected={idx === activeIndex}
                   className={`hn-suggestion-item${idx === activeIndex ? ' is-active' : ''}`}
                   onMouseEnter={() => setActiveIndex(idx)}
                   onMouseDown={(event) => {
                     event.preventDefault();
-                    onSelectSuggestion(item);
-                    setIsOpen(false);
-                    setActiveIndex(-1);
+                    handleSelectItem(entry);
                   }}
                 >
                   <img

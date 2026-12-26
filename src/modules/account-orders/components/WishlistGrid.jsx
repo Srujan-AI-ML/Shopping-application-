@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react';
-import { products } from '../../../shared/mockData/products.js';
 import { useStore } from '../../../shared/context/StoreContext.jsx';
 import {
   PRIORITY_OPTIONS,
@@ -19,7 +18,7 @@ import {
 } from './WishlistModals.jsx';
 
 export function WishlistGrid() {
-  const { user, wishlist, toggleWishlist, addToCart } = useStore();
+  const { products, user, wishlist, toggleWishlist, addToCart } = useStore();
   const [lists, setLists] = useState(() => loadUserWishlists(user));
   const [activeListId, setActiveListId] = useState(() => {
     const initial = loadUserWishlists(user);
@@ -588,7 +587,7 @@ export function WishlistGrid() {
         <div className="ao-wl-catalogue-drawer">
           <div className="ao-wl-catalogue-head">
             <div>
-              <strong>ShopSphere Product Catalogue</strong>
+              <strong>Norment Product Catalogue</strong>
               <span className="ao-field-hint" style={{ marginLeft: '8px' }}>
                 Click the heart icon to add or remove items in &ldquo;{activeList?.name}&rdquo;.
               </span>

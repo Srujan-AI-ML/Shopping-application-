@@ -3,7 +3,7 @@ import { useStore } from '../../../shared/context/StoreContext.jsx';
 import { AuthForms } from './AuthForms.jsx';
 import { AccountDashboard } from './AccountDashboard.jsx';
 
-export function AccountOrders() {
+export function AccountOrders({ initialTab = 'all', onAuthSuccess: onAuthSuccessProp } = {}) {
   const { isAuthenticated, user } = useStore();
   const [authBanner, setAuthBanner] = useState(null);
 
@@ -12,6 +12,7 @@ export function AccountOrders() {
       tone: 'success',
       message: `Welcome, ${signedInUser?.name || user?.name || 'Member'}! You are now signed in.`,
     });
+    onAuthSuccessProp?.(signedInUser);
   };
 
   const handleSignOut = () => {
@@ -47,7 +48,7 @@ export function AccountOrders() {
         )}
 
         {isAuthenticated ? (
-          <AccountDashboard onSignOut={handleSignOut} />
+          <AccountDashboard initialTab={initialTab} onSignOut={handleSignOut} />
         ) : (
           <AuthForms onAuthSuccess={handleAuthSuccess} />
         )}

@@ -2,7 +2,7 @@ import { useState } from 'react';
 
 function buildInvoiceText(order) {
   const lines = [
-    `SHOPSPHERE TAX INVOICE / ORDER RECEIPT`,
+    `NORMENT TAX INVOICE / ORDER RECEIPT`,
     `=======================================`,
     `Order ID: ${order.id}`,
     `Order Date: ${order.placedLabel}`,
@@ -366,7 +366,7 @@ export function ReturnReplaceModal({ order, onClose, onSubmitReturn }) {
               onChange={(e) => setPickupOption(e.target.value)}
             >
               <option value="Courier Doorstep Pickup">Courier Doorstep Pickup</option>
-              <option value="Drop-off at ShopSphere Hub">Drop-off at ShopSphere Hub</option>
+              <option value="Drop-off at Norment Hub">Drop-off at Norment Hub</option>
             </select>
           </div>
         </div>

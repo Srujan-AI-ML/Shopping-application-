@@ -379,7 +379,7 @@ export function ShareListModal({ list, onClose, onUpdateSettings }) {
   };
 
   const encodedBody = encodeURIComponent(summaryText);
-  const encodedSubject = encodeURIComponent(`ShopSphere Wishlist: ${list.name}`);
+  const encodedSubject = encodeURIComponent(`Norment Wishlist: ${list.name}`);
 
   return (
     <div

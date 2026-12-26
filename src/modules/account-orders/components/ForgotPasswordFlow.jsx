@@ -249,7 +249,7 @@ export function ForgotPasswordFlow({
         </h3>
         <p className="ao-forgot-subtitle">
           {step === 'email' &&
-            'Enter the email address associated with your ShopSphere account.'}
+            'Enter the email address associated with your Norment account.'}
           {step === 'otp' &&
             'Enter the 6-digit verification code sent to your email address.'}
           {step === 'reset' &&

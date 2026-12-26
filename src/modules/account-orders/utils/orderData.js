@@ -175,7 +175,7 @@ function buildDemoOrders() {
         {
           shipmentId: 'PKG-8990-A',
           label: 'Package 1 of 1',
-          carrier: 'ShopSphere Logistics',
+          carrier: 'Norment Logistics',
           trackingNumber: 'SSL-9920148810',
           packageDetails: '1.2 kg • Standard Box',
           deliveryOtpSupported: false,
@@ -254,7 +254,7 @@ function buildDemoOrders() {
         {
           shipmentId: 'PKG-8912-A',
           label: 'Package 1 of 1',
-          carrier: 'ShopSphere Express',
+          carrier: 'Norment Express',
           trackingNumber: 'SSX-774920184',
           packageDetails: '2.1 kg • High-Value Electronics Box',
           deliveryOtpSupported: true,
@@ -387,7 +387,7 @@ function buildDemoOrders() {
         {
           shipmentId: 'PKG-8620-A',
           label: 'Cancelled Shipment',
-          carrier: 'ShopSphere Logistics',
+          carrier: 'Norment Logistics',
           trackingNumber: 'N/A (Cancelled before dispatch)',
           packageDetails: '0.6 kg',
           deliveryOtpSupported: false,
@@ -467,7 +467,7 @@ export function saveUserOrders(userId, orders) {
 }
 
 export function getSampleOrdersForUser(user) {
-  const recipient = user?.name || 'ShopSphere Member';
+  const recipient = user?.name || 'Norment Member';
   return buildDemoOrders().map((order) => ({
     ...order,
     recipientName: recipient,

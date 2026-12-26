@@ -4,17 +4,17 @@ import { FilterGroup } from './FilterGroup.jsx';
 import { Rating } from './Rating.jsx';
 
 const PRICE_PRESETS = [
-  { label: 'Under $25', min: '', max: '25' },
-  { label: '$25 to $50', min: '25', max: '50' },
-  { label: '$50 to $100', min: '50', max: '100' },
-  { label: '$100 to $200', min: '100', max: '200' },
-  { label: '$200 & Above', min: '200', max: '' },
+  { label: 'Under ₹1,000', min: '', max: '1000' },
+  { label: '₹1,000 to ₹2,500', min: '1000', max: '2500' },
+  { label: '₹2,500 to ₹5,000', min: '2500', max: '5000' },
+  { label: '₹5,000 to ₹15,000', min: '5000', max: '15000' },
+  { label: '₹15,000 & Above', min: '15000', max: '' },
 ];
 
 const INITIAL_BRAND_LIMIT = 5;
 
 /**
- * Multi-faceted Amazon-style filter sidebar using collapsible FilterGroup sections,
+ * Multi-faceted Norment filter sidebar using collapsible FilterGroup sections,
  * searchable brand list + "See more" expander, price presets + custom range,
  * star rating filters, in-stock switch, and mobile slide-in drawer with "Apply".
  */
@@ -263,7 +263,7 @@ export function FilterSidebar({
 
             <form className="nrm-price-range-form" onSubmit={handlePriceFormSubmit}>
               <div className="nrm-price-input-group">
-                <span className="nrm-price-currency">$</span>
+                <span className="nrm-price-currency">₹</span>
                 <input
                   type="number"
                   min="0"
@@ -277,7 +277,7 @@ export function FilterSidebar({
               </div>
               <span className="nrm-price-sep">–</span>
               <div className="nrm-price-input-group">
-                <span className="nrm-price-currency">$</span>
+                <span className="nrm-price-currency">₹</span>
                 <input
                   type="number"
                   min="0"

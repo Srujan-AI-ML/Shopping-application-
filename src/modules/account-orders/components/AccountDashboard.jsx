@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Badge, Button } from '../../../shared/components';
 import { useStore } from '../../../shared/context/StoreContext.jsx';
+import { fetchOrders } from '../../../shared/utils/api.js';
 import { ProfileDetails } from './ProfileDetails.jsx';
 import { AddressManager } from './AddressManager.jsx';
 import { WishlistGrid } from './WishlistGrid.jsx';
@@ -14,23 +15,115 @@ import { getInitialOrdersForUser, saveUserOrders } from '../utils/orderData.js';
 
 function getInitials(name = '') {
   const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return 'SS';
+  if (parts.length === 0) return 'NM';
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
-export function AccountDashboard({ onSignOut }) {
-  const { user, logout, cartCount, wishlist } = useStore();
-  const [activeTab, setActiveTab] = useState('all');
+function mapMongoOrderToHistoryItem(mongoOrder) {
+  const addr = mongoOrder.shippingAddress || {};
+  const paymentLabel =
+    mongoOrder.paymentDetails?.maskedCard
+      ? `${mongoOrder.paymentDetails.cardNetwork || 'Card'} ${mongoOrder.paymentDetails.maskedCard}`
+      : mongoOrder.paymentDetails?.upiId
+      ? `UPI (${mongoOrder.paymentDetails.upiId})`
+      : mongoOrder.paymentDetails?.bankName
+      ? `Net Banking (${mongoOrder.paymentDetails.bankName})`
+      : mongoOrder.paymentMethod || 'Order';
+
+  const placedDate = mongoOrder.createdAt
+    ? new Date(mongoOrder.createdAt).toLocaleDateString('en-US', {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+      })
+    : 'Recent';
+
+  return {
+    id: mongoOrder.orderId,
+    placedDate,
+    deliveryEstimate: mongoOrder.estimatedDelivery
+      ? `Estimated delivery: ${mongoOrder.estimatedDelivery}`
+      : 'Order confirmed',
+    status: mongoOrder.status || 'Ordered',
+    carrier: 'Norment Logistics',
+    trackingNumber: 'Pending carrier scan',
+    paymentMethod: paymentLabel,
+    shippingTo: `${addr.fullName || ''} — ${addr.flatBuilding || ''}, ${addr.areaStreet || ''}, ${addr.city || ''}, ${addr.state || ''} ${addr.pincode || ''}`.trim(),
+    items: (mongoOrder.items || []).map((item) => ({
+      product: {
+        id: item.productId,
+        title: item.title,
+        brand: '',
+        price: item.price,
+        discountPrice: item.price,
+        images: item.image ? [item.image] : [],
+      },
+      quantity: item.quantity,
+      selectedVariants: item.variant || {},
+      unitPrice: item.price,
+      lineTotal: Number((item.price * item.quantity).toFixed(2)),
+    })),
+    subtotal: mongoOrder.pricing?.subtotal ?? 0,
+    shipping: mongoOrder.pricing?.delivery ?? 0,
+    tax: mongoOrder.pricing?.gst ?? 0,
+    total: mongoOrder.pricing?.total ?? 0,
+    stepDetails: {
+      Ordered: `${placedDate} — Order confirmed`,
+      Shipped: 'Pending warehouse dispatch',
+      'Out for Delivery': 'Pending',
+      Delivered: 'Pending',
+    },
+  };
+}
+
+export function AccountDashboard({ onSignOut, initialTab = 'all' }) {
+  const { user, logout, cartCount, wishlist, isBackendAuthenticated } = useStore();
+  const [activeTab, setActiveTab] = useState(initialTab || 'all');
+
+  useEffect(() => {
+    setActiveTab(initialTab || 'all');
+  }, [initialTab]);
   const [addresses, setAddresses] = useState(() => getUserAddresses(user));
   const [orders, setOrders] = useState(() => getInitialOrdersForUser(user));
   const [profileMeta, setProfileMeta] = useState(() => getUserProfile(user));
 
   useEffect(() => {
-    setAddresses(getUserAddresses(user));
+    setAddresses(
+      Array.isArray(user?.addresses) && user.addresses.length > 0
+        ? user.addresses
+        : getUserAddresses(user)
+    );
+    setProfileMeta(
+      user?.isBackendAuth
+        ? {
+            phone: user.phone || '',
+            memberSince: user.memberSince || '2026',
+            deliveryNote: '',
+            orderNotifications: true,
+          }
+        : getUserProfile(user)
+    );
+
+    if (isBackendAuthenticated) {
+      let cancelled = false;
+      fetchOrders()
+        .then((res) => {
+          if (!cancelled && Array.isArray(res?.orders)) {
+            setOrders(res.orders.map(mapMongoOrderToHistoryItem));
+          }
+        })
+        .catch(() => {
+          if (!cancelled) setOrders(getInitialOrdersForUser(user));
+        });
+      return () => {
+        cancelled = true;
+      };
+    }
+
     setOrders(getInitialOrdersForUser(user));
-    setProfileMeta(getUserProfile(user));
-  }, [user?.id, user?.email]);
+    return undefined;
+  }, [user?.id, user?.email, isBackendAuthenticated]);
 
   const handleAddressesChange = (nextAddresses) => {
     setAddresses(nextAddresses);
@@ -62,11 +155,19 @@ export function AccountDashboard({ onSignOut }) {
         <div className="ao-header-top">
           <div className="ao-identity">
             <div className="ao-avatar" aria-hidden="true">
-              {getInitials(user?.name)}
+              {user?.avatar || user?.picture ? (
+                <img
+                  src={user.avatar || user.picture}
+                  alt={user.name || 'User avatar'}
+                  style={{ width: '100%', height: '100%', borderRadius: 'inherit', objectFit: 'cover' }}
+                />
+              ) : (
+                getInitials(user?.name)
+              )}
             </div>
             <div>
               <div className="ao-user-name-row">
-                <h2 className="ao-user-name">{user?.name || 'ShopSphere Member'}</h2>
+                <h2 className="ao-user-name">{user?.name || 'Norment Member'}</h2>
                 <Badge tone="success">Verified Account</Badge>
               </div>
               <p className="ao-user-email">

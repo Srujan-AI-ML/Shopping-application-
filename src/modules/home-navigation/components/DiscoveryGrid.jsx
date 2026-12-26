@@ -66,7 +66,7 @@ export function DiscoveryGrid({
           );
         }
 
-        if (card.type === 'signin') {
+        if (card.type === 'signin' || card.type === 'account') {
           return (
             <article key={card.id} className="hn-card hn-signin-card">
               <h3 className="hn-card-title">
@@ -85,10 +85,10 @@ export function DiscoveryGrid({
                 className="hn-signin-btn"
                 onClick={() => (isAuthenticated ? onOpenAccount('profile') : onSignIn())}
               >
-                {isAuthenticated ? 'View Your Account' : card.ctaLabel}
+                {isAuthenticated ? 'View Your Account' : card.ctaLabel || 'Sign in securely'}
               </button>
 
-              {!isAuthenticated && (
+              {!isAuthenticated && card.secondaryLink && (
                 <button type="button" className="hn-card-link" onClick={onSignIn}>
                   {card.secondaryLink}
                 </button>

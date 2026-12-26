@@ -13,28 +13,64 @@ const SKELETON_DELAY_MS = 200;
  */
 export function useCatalogFilters(
   products,
-  { initialCategory = 'All', defaultPageSize = 24, defaultViewMode = 'grid' } = {}
+  {
+    initialCategory = 'All',
+    initialQuery = '',
+    initialMode = '',
+    initialSort = 'featured',
+    initialPage = 1,
+    initialMinPrice = '',
+    initialMaxPrice = '',
+    initialMinRating = 0,
+    initialInStock = false,
+    initialBrands = [],
+    defaultPageSize = 24,
+    defaultViewMode = 'grid',
+    onUrlSync = undefined,
+  } = {}
 ) {
   const { searchQuery, setSearchQuery } = useStore();
   const { recentSearches, addSearch, removeSearch, clearAll } = useRecentSearches();
 
-  const [inputValue, setInputValue] = useState(searchQuery || '');
-  const [submittedQuery, setSubmittedQuery] = useState(searchQuery || '');
+  const resolvedInitialQuery = initialQuery || searchQuery || '';
+  const [inputValue, setInputValue] = useState(resolvedInitialQuery);
+  const [submittedQuery, setSubmittedQuery] = useState(resolvedInitialQuery);
   const [disableAutoCorrect, setDisableAutoCorrect] = useState(false);
 
-  const [categoryScope, setCategoryScope] = useState(initialCategory);
+  const [categoryScope, setCategoryScope] = useState(initialCategory || 'All');
+  const [collectionMode, setCollectionMode] = useState(initialMode || '');
   const [selectedCategories, setSelectedCategories] = useState([]);
-  const [selectedBrands, setSelectedBrands] = useState([]);
-  const [minPrice, setMinPrice] = useState('');
-  const [maxPrice, setMaxPrice] = useState('');
-  const [minRating, setMinRating] = useState(0);
-  const [inStockOnly, setInStockOnly] = useState(false);
+  const [selectedBrands, setSelectedBrands] = useState(initialBrands);
+  const [minPrice, setMinPrice] = useState(initialMinPrice);
+  const [maxPrice, setMaxPrice] = useState(initialMaxPrice);
+  const [minRating, setMinRating] = useState(Number(initialMinRating) || 0);
+  const [inStockOnly, setInStockOnly] = useState(Boolean(initialInStock));
 
-  const [sortBy, setSortBy] = useState('featured');
+  const [sortBy, setSortBy] = useState(initialSort || 'featured');
   const [viewMode, setViewMode] = useState(defaultViewMode);
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useState(Number(initialPage) || 1);
   const [pageSize, setPageSize] = useState(defaultPageSize);
   const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    setCategoryScope(initialCategory || 'All');
+    setSelectedCategories([]);
+    setPage(1);
+  }, [initialCategory]);
+
+  useEffect(() => {
+    setCollectionMode(initialMode || '');
+    setPage(1);
+  }, [initialMode]);
+
+  useEffect(() => {
+    if (initialQuery !== undefined && initialQuery !== submittedQuery) {
+      setSubmittedQuery(initialQuery);
+      setInputValue(initialQuery);
+      setDisableAutoCorrect(false);
+      setPage(1);
+    }
+  }, [initialQuery]);
 
   // Sync if StoreContext.searchQuery changes externally (e.g., from header navigation)
   useEffect(() => {
@@ -45,6 +81,34 @@ export function useCatalogFilters(
       setPage(1);
     }
   }, [searchQuery, submittedQuery]);
+
+  // Sync URL query parameters when filters/search/sort/page change
+  useEffect(() => {
+    onUrlSync?.({
+      q: submittedQuery,
+      category: categoryScope !== 'All' ? categoryScope : '',
+      mode: collectionMode,
+      sort: sortBy !== 'featured' ? sortBy : '',
+      page: page > 1 ? String(page) : '',
+      minPrice,
+      maxPrice,
+      minRating: minRating > 0 ? String(minRating) : '',
+      inStock: inStockOnly ? '1' : '',
+      brands: selectedBrands.join(','),
+    });
+  }, [
+    submittedQuery,
+    categoryScope,
+    collectionMode,
+    sortBy,
+    page,
+    minPrice,
+    maxPrice,
+    minRating,
+    inStockOnly,
+    selectedBrands,
+    onUrlSync,
+  ]);
 
   // Brief simulated loading delay so skeleton cards are visible during search/filter transitions
   useEffect(() => {
@@ -70,9 +134,21 @@ export function useCatalogFilters(
 
   const allCategories = useMemo(() => getCategoriesFromProducts(products), [products]);
 
+  const scopedProducts = useMemo(() => {
+    if (collectionMode === 'deals') {
+      return products.filter(
+        (p) => typeof p.discountPrice === 'number' && p.discountPrice < p.price
+      );
+    }
+    if (collectionMode === 'bestsellers') {
+      return products.filter((p) => p.isBestSeller || (p.reviewCount || 0) >= 500);
+    }
+    return products;
+  }, [products, collectionMode]);
+
   const searchResults = useMemo(
     () =>
-      executeCatalogSearch(products, {
+      executeCatalogSearch(scopedProducts, {
         query: submittedQuery,
         categoryScope,
         selectedCategories,
@@ -87,7 +163,7 @@ export function useCatalogFilters(
         disableAutoCorrect,
       }),
     [
-      products,
+      scopedProducts,
       submittedQuery,
       categoryScope,
       selectedCategories,
@@ -196,6 +272,7 @@ export function useCatalogFilters(
 
   const clearFilters = () => {
     setCategoryScope('All');
+    setCollectionMode('');
     setSelectedCategories([]);
     setSelectedBrands([]);
     setMinPrice('');
@@ -216,6 +293,25 @@ export function useCatalogFilters(
   };
 
   const activeChips = [];
+  if (collectionMode === 'deals') {
+    activeChips.push({
+      key: 'mode-deals',
+      label: "Today's Deals",
+      onRemove: () => {
+        setCollectionMode('');
+        setPage(1);
+      },
+    });
+  } else if (collectionMode === 'bestsellers') {
+    activeChips.push({
+      key: 'mode-bestsellers',
+      label: 'Best Sellers',
+      onRemove: () => {
+        setCollectionMode('');
+        setPage(1);
+      },
+    });
+  }
   if (categoryScope && categoryScope !== 'All') {
     activeChips.push({
       key: `scope-${categoryScope}`,
@@ -240,10 +336,10 @@ export function useCatalogFilters(
   if (minPrice !== '' || maxPrice !== '') {
     const priceLabel =
       minPrice !== '' && maxPrice !== ''
-        ? `$${minPrice} - $${maxPrice}`
+        ? `₹${minPrice} - ₹${maxPrice}`
         : minPrice !== ''
-          ? `$${minPrice} & Above`
-          : `Under $${maxPrice}`;
+          ? `₹${minPrice} & Above`
+          : `Under ₹${maxPrice}`;
     activeChips.push({
       key: 'price-range',
       label: `Price: ${priceLabel}`,

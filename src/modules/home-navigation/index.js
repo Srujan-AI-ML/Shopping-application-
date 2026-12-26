@@ -1,6 +1,6 @@
 import './styles/homeNavigation.css';
 
-export { HomeNavigation, default } from './HomeNavigation.jsx';
+export { HomeNavigation, HomeShell, default } from './HomeNavigation.jsx';
 
 export { TopHeader } from './components/TopHeader.jsx';
 export { SecondaryNav } from './components/SecondaryNav.jsx';

@@ -288,6 +288,34 @@
   background-color: #fde8ed;
 }
 
+.pd-breadcrumb-row {
+  margin-bottom: var(--space-3);
+}
+
+.pd-back-link {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--color-accent-teal, #007185);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pd-back-link:hover {
+  text-decoration: underline;
+}
+
+.pd-buy-now-btn {
+  background-color: #ffa41c !important;
+  border-color: #ff8f00 !important;
+  color: #0f1111 !important;
+}
+
+.pd-buy-now-btn:hover:not(:disabled) {
+  background-color: #fa8900 !important;
+}
+
 .pd-cart-status {
   font-size: var(--text-sm);
   color: var(--color-success);

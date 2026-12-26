@@ -1,330 +1,528 @@
-import React, { useState } from 'react';
-import { validateAddressForm } from '../utils/validation.js';
-import { CheckCircleIcon, MapPinIcon, PlusIcon } from './Icons.jsx';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  INDIAN_STATES_AND_UTS,
+  lookupIndianPincode,
+  validateIndianPhone,
+  validateIndianPincode,
+} from '../utils/indianStates.js';
 
 const EMPTY_FORM = {
+  id: '',
   fullName: '',
   phone: '',
-  street: '',
+  pincode: '',
+  flat: '',
+  area: '',
+  landmark: '',
   city: '',
   state: '',
-  zip: '',
-  label: 'Home',
+  addressType: 'Home',
+  isDefault: false,
 };
 
 export function AddressStep({
   addresses,
   selectedAddressId,
-  onSelectAddress,
-  onAddAddress,
   isExpanded,
-  isConfirmed,
-  onConfirm,
-  onChangeRequest,
+  onSelectAddress,
+  onSaveAddress,
+  onDeleteAddress,
+  onSetDefaultAddress,
+  onConfirmAddress,
+  onExpandStep,
 }) {
-  const [showAddForm, setShowAddForm] = useState(false);
-  const [formValues, setFormValues] = useState(EMPTY_FORM);
-  const [formErrors, setFormErrors] = useState({});
+  const [formMode, setFormMode] = useState(null); // null | 'add' | 'edit'
+  const [formData, setFormData] = useState(EMPTY_FORM);
+  const [errors, setErrors] = useState({});
+  const [pincodeStatus, setPincodeStatus] = useState({
+    loading: false,
+    message: '',
+    isError: false,
+  });
 
+  const abortRef = useRef(null);
   const selectedAddress =
-    addresses.find((a) => a.id === selectedAddressId) || addresses[0];
+    addresses.find((a) => a.id === selectedAddressId) || addresses[0] || null;
+
+  useEffect(() => {
+    return () => {
+      if (abortRef.current) abortRef.current.abort();
+    };
+  }, []);
+
+  const openAddForm = () => {
+    setFormData({ ...EMPTY_FORM, isDefault: addresses.length === 0 });
+    setErrors({});
+    setPincodeStatus({ loading: false, message: '', isError: false });
+    setFormMode('add');
+  };
+
+  const openEditForm = (addr) => {
+    setFormData({ ...EMPTY_FORM, ...addr });
+    setErrors({});
+    setPincodeStatus({ loading: false, message: '', isError: false });
+    setFormMode('edit');
+  };
+
+  const closeForm = () => {
+    if (abortRef.current) abortRef.current.abort();
+    setFormMode(null);
+    setErrors({});
+    setPincodeStatus({ loading: false, message: '', isError: false });
+  };
 
   const handleFieldChange = (field, value) => {
-    setFormValues((prev) => ({ ...prev, [field]: value }));
-    if (formErrors[field]) {
-      setFormErrors((prev) => ({ ...prev, [field]: '' }));
+    setFormData((prev) => ({ ...prev, [field]: value }));
+    if (errors[field]) {
+      setErrors((prev) => ({ ...prev, [field]: '' }));
     }
   };
 
-  const handleSaveNewAddress = (e) => {
-    e.preventDefault();
-    const errors = validateAddressForm(formValues);
-    if (Object.keys(errors).length > 0) {
-      setFormErrors(errors);
+  const handlePincodeChange = async (rawValue) => {
+    const digits = rawValue.replace(/\D/g, '').slice(0, 6);
+    handleFieldChange('pincode', digits);
+
+    if (abortRef.current) {
+      abortRef.current.abort();
+      abortRef.current = null;
+    }
+
+    if (digits.length < 6) {
+      setPincodeStatus({ loading: false, message: '', isError: false });
       return;
     }
 
-    const newAddr = {
-      id: `addr-${Date.now()}`,
-      fullName: formValues.fullName.trim(),
-      phone: formValues.phone.trim(),
-      street: formValues.street.trim(),
-      city: formValues.city.trim(),
-      state: formValues.state.trim(),
-      zip: formValues.zip.trim(),
-      label: formValues.label || 'Other',
-      isDefault: false,
-    };
-    onAddAddress(newAddr);
-    setFormValues(EMPTY_FORM);
-    setFormErrors({});
-    setShowAddForm(false);
+    const pinErr = validateIndianPincode(digits);
+    if (pinErr) {
+      setErrors((prev) => ({ ...prev, pincode: pinErr }));
+      setPincodeStatus({ loading: false, message: '', isError: false });
+      return;
+    }
+
+    const controller = new AbortController();
+    abortRef.current = controller;
+    setPincodeStatus({
+      loading: true,
+      message: 'Fetching city & state from India Post...',
+      isError: false,
+    });
+
+    const result = await lookupIndianPincode(digits, controller.signal);
+    if (result.aborted) return;
+
+    if (result.found) {
+      setFormData((prev) => ({
+        ...prev,
+        city: result.city || prev.city,
+        state: result.state || prev.state,
+      }));
+      setErrors((prev) => ({
+        ...prev,
+        city: '',
+        state: '',
+      }));
+      setPincodeStatus({
+        loading: false,
+        message: `Auto-detected: ${result.city}, ${result.state}`,
+        isError: false,
+      });
+    } else {
+      setPincodeStatus({
+        loading: false,
+        message: result.error || 'Could not auto-detect. Enter City & State manually.',
+        isError: true,
+      });
+    }
   };
 
-  if (!isExpanded) {
+  const validateForm = () => {
+    const nextErrors = {};
+    if (!formData.fullName.trim()) {
+      nextErrors.fullName = 'Full name is required.';
+    }
+    const phoneErr = validateIndianPhone(formData.phone);
+    if (phoneErr) nextErrors.phone = phoneErr;
+
+    const pinErr = validateIndianPincode(formData.pincode);
+    if (pinErr) nextErrors.pincode = pinErr;
+
+    if (!formData.flat.trim()) {
+      nextErrors.flat = 'Flat, House no., Building, or Apartment is required.';
+    }
+    if (!formData.area.trim()) {
+      nextErrors.area = 'Area, Street, Sector, or Village is required.';
+    }
+    if (!formData.city.trim()) {
+      nextErrors.city = 'Town / City is required.';
+    }
+    if (!formData.state) {
+      nextErrors.state = 'Please select a State / Union Territory.';
+    }
+
+    setErrors(nextErrors);
+    return Object.keys(nextErrors).length === 0;
+  };
+
+  const handleSubmitForm = (e) => {
+    e.preventDefault();
+    if (!validateForm()) return;
+
+    const cleaned = {
+      ...formData,
+      id: formMode === 'edit' && formData.id ? formData.id : `addr-in-${Date.now()}`,
+      fullName: formData.fullName.trim(),
+      phone: formData.phone.replace(/\D/g, ''),
+      pincode: formData.pincode.replace(/\D/g, ''),
+      flat: formData.flat.trim(),
+      area: formData.area.trim(),
+      landmark: formData.landmark.trim(),
+      city: formData.city.trim(),
+    };
+
+    onSaveAddress(cleaned);
+    closeForm();
+  };
+
+  // Collapsed compact bar when Step 2 is completed
+  if (!isExpanded && selectedAddress) {
     return (
-      <section className="cc-card cc-step cc-step--collapsed" aria-label="Step 1: Shipping address">
-        <div className="cc-step__summary-grid">
-          <div className="cc-step__summary-num">
-            {isConfirmed ? (
-              <CheckCircleIcon size={20} className="cc-step__check-icon" />
-            ) : (
-              '1'
-            )}
-          </div>
-          <div className="cc-step__summary-label">Shipping address</div>
-          <div className="cc-step__summary-value">
-            {selectedAddress ? (
-              <>
-                <p className="cc-step__strong">{selectedAddress.fullName}</p>
-                <p>{selectedAddress.street}</p>
-                <p>
-                  {selectedAddress.city}, {selectedAddress.state}{' '}
-                  {selectedAddress.zip}
-                </p>
-                <p className="cc-text-muted">Phone: {selectedAddress.phone}</p>
-              </>
-            ) : (
-              <p>No address selected</p>
-            )}
-          </div>
-          <div className="cc-step__summary-action">
-            <button
-              type="button"
-              className="cc-link-btn"
-              onClick={onChangeRequest}
-            >
-              Change
-            </button>
+      <section className="cc-card cc-step-collapsed" aria-label="Selected Delivery Address">
+        <div className="cc-step-collapsed-left">
+          <span className="cc-step-num cc-step-num-done">1</span>
+          <div>
+            <h3 className="cc-step-collapsed-title">Delivering to {selectedAddress.fullName}</h3>
+            <p className="cc-step-collapsed-detail">
+              {selectedAddress.flat}, {selectedAddress.area}
+              {selectedAddress.landmark ? `, ${selectedAddress.landmark}` : ''},{' '}
+              {selectedAddress.city}, {selectedAddress.state} –{' '}
+              <span className="cc-tabular">{selectedAddress.pincode}</span> ·{' '}
+              <span className="cc-tabular">+91 {selectedAddress.phone}</span>
+            </p>
           </div>
         </div>
+        <button
+          type="button"
+          className="cc-link-btn"
+          onClick={onExpandStep}
+        >
+          Change
+        </button>
       </section>
     );
   }
 
   return (
-    <section
-      className="cc-card cc-step cc-step--active"
-      aria-labelledby="cc-step-1-heading"
-    >
-      <div className="cc-step__header">
-        <span className="cc-step__num">1</span>
-        <h2 id="cc-step-1-heading" className="cc-step__title">
-          Select a shipping address
-        </h2>
-      </div>
-
-      <div className="cc-step__body">
-        <h3 className="cc-subhead">Your saved addresses</h3>
-
-        <div className="cc-radio-list" role="radiogroup" aria-label="Saved shipping addresses">
-          {addresses.map((addr) => {
-            const active = addr.id === selectedAddress?.id;
-            return (
-              <label
-                key={addr.id}
-                className={`cc-option-card ${active ? 'cc-option-card--selected' : ''}`}
-              >
-                <input
-                  type="radio"
-                  name="shippingAddress"
-                  className="cc-radio"
-                  checked={active}
-                  onChange={() => onSelectAddress(addr.id)}
-                />
-                <div className="cc-option-card__content">
-                  <div className="cc-option-card__title-row">
-                    <strong>{addr.fullName}</strong>
-                    {addr.label && (
-                      <span className="cc-mini-tag">{addr.label}</span>
-                    )}
-                    {addr.isDefault && (
-                      <span className="cc-mini-tag cc-mini-tag--muted">
-                        Default
-                      </span>
-                    )}
-                  </div>
-                  <p className="cc-option-card__desc">
-                    {addr.street}, {addr.city}, {addr.state} {addr.zip}
-                  </p>
-                  <p className="cc-option-card__meta">Phone: {addr.phone}</p>
-                </div>
-              </label>
-            );
-          })}
+    <section className="cc-card cc-step-card" aria-label="Delivery Address">
+      <div className="cc-step-header">
+        <div className="cc-step-header-left">
+          <span className="cc-step-num cc-step-num-active">1</span>
+          <h2 className="cc-step-title">Select a delivery address</h2>
         </div>
-
-        <div className="cc-add-addr-wrap">
+        {!formMode && (
           <button
             type="button"
-            className="cc-link-btn cc-add-addr-toggle"
-            onClick={() => setShowAddForm((prev) => !prev)}
-            aria-expanded={showAddForm}
+            className="cc-btn cc-btn-secondary cc-btn-sm"
+            onClick={openAddForm}
           >
-            <PlusIcon size={15} />
-            <span>{showAddForm ? 'Cancel new address' : 'Add a new address'}</span>
+            + Add a new address
           </button>
+        )}
+      </div>
 
-          {showAddForm && (
-            <form
-              className="cc-inline-form"
-              onSubmit={handleSaveNewAddress}
-              noValidate
-            >
-              <div className="cc-inline-form__title">
-                <MapPinIcon size={16} />
-                <span>Add a new delivery address</span>
+      <div className="cc-step-body">
+        {!formMode ? (
+          <>
+            <div className="cc-address-list" role="radiogroup" aria-label="Saved Indian addresses">
+              {addresses.map((addr) => {
+                const isSelected = selectedAddress?.id === addr.id;
+                return (
+                  <div
+                    key={addr.id}
+                    className={`cc-address-option ${isSelected ? 'is-selected' : ''}`}
+                    onClick={() => onSelectAddress(addr.id)}
+                  >
+                    <label className="cc-address-radio-row">
+                      <input
+                        type="radio"
+                        name="deliveryAddress"
+                        checked={isSelected}
+                        onChange={() => onSelectAddress(addr.id)}
+                      />
+                      <div className="cc-address-content">
+                        <div className="cc-address-name-row">
+                          <strong>{addr.fullName}</strong>
+                          <span className="cc-badge-neutral">{addr.addressType}</span>
+                          {addr.isDefault && (
+                            <span className="cc-badge-default">Default</span>
+                          )}
+                        </div>
+                        <p className="cc-address-lines">
+                          {addr.flat}, {addr.area}
+                          {addr.landmark ? `, ${addr.landmark}` : ''}, {addr.city},{' '}
+                          {addr.state} – <span className="cc-tabular">{addr.pincode}</span>
+                        </p>
+                        <p className="cc-address-phone cc-tabular">
+                          Phone number: +91 {addr.phone}
+                        </p>
+                        <div
+                          className="cc-address-actions"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <button
+                            type="button"
+                            className="cc-link-btn cc-text-xs"
+                            onClick={() => openEditForm(addr)}
+                          >
+                            Edit address
+                          </button>
+                          {!addr.isDefault && (
+                            <>
+                              <span className="cc-action-divider">|</span>
+                              <button
+                                type="button"
+                                className="cc-link-btn cc-text-xs"
+                                onClick={() => onSetDefaultAddress(addr.id)}
+                              >
+                                Set as default
+                              </button>
+                            </>
+                          )}
+                          {addresses.length > 1 && (
+                            <>
+                              <span className="cc-action-divider">|</span>
+                              <button
+                                type="button"
+                                className="cc-link-btn cc-text-xs cc-text-danger"
+                                onClick={() => onDeleteAddress(addr.id)}
+                              >
+                                Delete
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    </label>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="cc-step-footer">
+              <button
+                type="button"
+                className="cc-btn cc-btn-primary"
+                disabled={!selectedAddress}
+                onClick={() => selectedAddress && onConfirmAddress(selectedAddress)}
+              >
+                Deliver to this address
+              </button>
+            </div>
+          </>
+        ) : (
+          <form className="cc-address-form" onSubmit={handleSubmitForm} noValidate>
+            <div className="cc-form-header-row">
+              <h3>{formMode === 'edit' ? 'Edit delivery address' : 'Add a new Indian address'}</h3>
+              <button type="button" className="cc-link-btn" onClick={closeForm}>
+                Cancel
+              </button>
+            </div>
+
+            <div className="cc-form-grid">
+              <div className="cc-field cc-field-full">
+                <label htmlFor="cc-addr-name">Full name (First and Last name) *</label>
+                <input
+                  id="cc-addr-name"
+                  type="text"
+                  className={`cc-input ${errors.fullName ? 'is-error' : ''}`}
+                  value={formData.fullName}
+                  onChange={(e) => handleFieldChange('fullName', e.target.value)}
+                  placeholder="e.g., Aarav Sharma"
+                />
+                {errors.fullName && <p className="cc-field-error">{errors.fullName}</p>}
               </div>
 
-              <div className="cc-form-grid">
-                <div className="cc-field cc-field--full">
-                  <label htmlFor="cc-addr-name" className="cc-label">
-                    Full name (First and Last name)
-                  </label>
-                  <input
-                    id="cc-addr-name"
-                    type="text"
-                    className={`cc-input ${formErrors.fullName ? 'cc-input--error' : ''}`}
-                    placeholder="e.g., Jordan Rivera"
-                    value={formValues.fullName}
-                    onChange={(e) => handleFieldChange('fullName', e.target.value)}
-                  />
-                  {formErrors.fullName && (
-                    <span className="cc-field-error">{formErrors.fullName}</span>
-                  )}
-                </div>
-
-                <div className="cc-field">
-                  <label htmlFor="cc-addr-phone" className="cc-label">
-                    Phone number
-                  </label>
+              <div className="cc-field">
+                <label htmlFor="cc-addr-phone">Mobile number *</label>
+                <div className={`cc-input-prefix-group ${errors.phone ? 'is-error' : ''}`}>
+                  <span className="cc-input-prefix cc-tabular">+91</span>
                   <input
                     id="cc-addr-phone"
                     type="tel"
-                    className={`cc-input ${formErrors.phone ? 'cc-input--error' : ''}`}
-                    placeholder="(415) 555-0199"
-                    value={formValues.phone}
-                    onChange={(e) => handleFieldChange('phone', e.target.value)}
+                    inputMode="numeric"
+                    maxLength={10}
+                    className="cc-input-inner cc-tabular"
+                    value={formData.phone}
+                    onChange={(e) =>
+                      handleFieldChange('phone', e.target.value.replace(/\D/g, '').slice(0, 10))
+                    }
+                    placeholder="10-digit mobile number"
                   />
-                  {formErrors.phone && (
-                    <span className="cc-field-error">{formErrors.phone}</span>
+                </div>
+                {errors.phone ? (
+                  <p className="cc-field-error">{errors.phone}</p>
+                ) : (
+                  <p className="cc-field-hint">May be used to assist delivery</p>
+                )}
+              </div>
+
+              <div className="cc-field">
+                <label htmlFor="cc-addr-pincode">PIN Code *</label>
+                <div className="cc-pincode-wrap">
+                  <input
+                    id="cc-addr-pincode"
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    className={`cc-input cc-tabular ${errors.pincode ? 'is-error' : ''}`}
+                    value={formData.pincode}
+                    onChange={(e) => handlePincodeChange(e.target.value)}
+                    placeholder="6 digits [0-9] PIN code"
+                  />
+                  {pincodeStatus.loading && (
+                    <span className="cc-inline-spinner" aria-label="Looking up pincode" />
                   )}
                 </div>
-
-                <div className="cc-field">
-                  <label htmlFor="cc-addr-label" className="cc-label">
-                    Address label
-                  </label>
-                  <select
-                    id="cc-addr-label"
-                    className="cc-input"
-                    value={formValues.label}
-                    onChange={(e) => handleFieldChange('label', e.target.value)}
+                {errors.pincode && <p className="cc-field-error">{errors.pincode}</p>}
+                {!errors.pincode && pincodeStatus.message && (
+                  <p
+                    className={`cc-field-hint ${
+                      pincodeStatus.isError ? 'cc-text-warning' : 'cc-text-success'
+                    }`}
                   >
-                    <option value="Home">Home</option>
-                    <option value="Office">Office</option>
-                    <option value="Other">Other</option>
-                  </select>
-                </div>
-
-                <div className="cc-field cc-field--full">
-                  <label htmlFor="cc-addr-street" className="cc-label">
-                    Street address
-                  </label>
-                  <input
-                    id="cc-addr-street"
-                    type="text"
-                    className={`cc-input ${formErrors.street ? 'cc-input--error' : ''}`}
-                    placeholder="Street address, apartment, suite, unit, floor"
-                    value={formValues.street}
-                    onChange={(e) => handleFieldChange('street', e.target.value)}
-                  />
-                  {formErrors.street && (
-                    <span className="cc-field-error">{formErrors.street}</span>
-                  )}
-                </div>
-
-                <div className="cc-field">
-                  <label htmlFor="cc-addr-city" className="cc-label">
-                    City
-                  </label>
-                  <input
-                    id="cc-addr-city"
-                    type="text"
-                    className={`cc-input ${formErrors.city ? 'cc-input--error' : ''}`}
-                    placeholder="San Francisco"
-                    value={formValues.city}
-                    onChange={(e) => handleFieldChange('city', e.target.value)}
-                  />
-                  {formErrors.city && (
-                    <span className="cc-field-error">{formErrors.city}</span>
-                  )}
-                </div>
-
-                <div className="cc-field">
-                  <label htmlFor="cc-addr-state" className="cc-label">
-                    State / Province
-                  </label>
-                  <input
-                    id="cc-addr-state"
-                    type="text"
-                    className={`cc-input ${formErrors.state ? 'cc-input--error' : ''}`}
-                    placeholder="CA"
-                    value={formValues.state}
-                    onChange={(e) => handleFieldChange('state', e.target.value)}
-                  />
-                  {formErrors.state && (
-                    <span className="cc-field-error">{formErrors.state}</span>
-                  )}
-                </div>
-
-                <div className="cc-field">
-                  <label htmlFor="cc-addr-zip" className="cc-label">
-                    PIN / ZIP code
-                  </label>
-                  <input
-                    id="cc-addr-zip"
-                    type="text"
-                    className={`cc-input ${formErrors.zip ? 'cc-input--error' : ''}`}
-                    placeholder="94107"
-                    value={formValues.zip}
-                    onChange={(e) => handleFieldChange('zip', e.target.value)}
-                  />
-                  {formErrors.zip && (
-                    <span className="cc-field-error">{formErrors.zip}</span>
-                  )}
-                </div>
+                    {pincodeStatus.message}
+                  </p>
+                )}
               </div>
 
-              <div className="cc-inline-form__actions">
-                <button type="submit" className="cc-btn cc-btn--secondary">
-                  Save &amp; select address
-                </button>
-                <button
-                  type="button"
-                  className="cc-btn cc-btn--outline"
-                  onClick={() => {
-                    setShowAddForm(false);
-                    setFormErrors({});
-                  }}
+              <div className="cc-field cc-field-full">
+                <label htmlFor="cc-addr-flat">
+                  Flat, House no., Building, Company, Apartment *
+                </label>
+                <input
+                  id="cc-addr-flat"
+                  type="text"
+                  className={`cc-input ${errors.flat ? 'is-error' : ''}`}
+                  value={formData.flat}
+                  onChange={(e) => handleFieldChange('flat', e.target.value)}
+                  placeholder="e.g., Flat 402, Sri Sai Residency"
+                />
+                {errors.flat && <p className="cc-field-error">{errors.flat}</p>}
+              </div>
+
+              <div className="cc-field cc-field-full">
+                <label htmlFor="cc-addr-area">Area, Street, Sector, Village *</label>
+                <input
+                  id="cc-addr-area"
+                  type="text"
+                  className={`cc-input ${errors.area ? 'is-error' : ''}`}
+                  value={formData.area}
+                  onChange={(e) => handleFieldChange('area', e.target.value)}
+                  placeholder="e.g., Madhapur, HITEC City Road"
+                />
+                {errors.area && <p className="cc-field-error">{errors.area}</p>}
+              </div>
+
+              <div className="cc-field cc-field-full">
+                <label htmlFor="cc-addr-landmark">Landmark (optional)</label>
+                <input
+                  id="cc-addr-landmark"
+                  type="text"
+                  className="cc-input"
+                  value={formData.landmark}
+                  onChange={(e) => handleFieldChange('landmark', e.target.value)}
+                  placeholder="e.g., Near Apollo Hospital"
+                />
+              </div>
+
+              <div className="cc-field">
+                <label htmlFor="cc-addr-city">Town / City *</label>
+                <input
+                  id="cc-addr-city"
+                  type="text"
+                  className={`cc-input ${errors.city ? 'is-error' : ''}`}
+                  value={formData.city}
+                  onChange={(e) => handleFieldChange('city', e.target.value)}
+                  placeholder="e.g., Hyderabad"
+                />
+                {errors.city && <p className="cc-field-error">{errors.city}</p>}
+              </div>
+
+              <div className="cc-field">
+                <label htmlFor="cc-addr-state">State / Union Territory *</label>
+                <select
+                  id="cc-addr-state"
+                  className={`cc-input ${errors.state ? 'is-error' : ''}`}
+                  value={formData.state}
+                  onChange={(e) => handleFieldChange('state', e.target.value)}
                 >
-                  Cancel
-                </button>
+                  <option value="">Choose a state</option>
+                  {INDIAN_STATES_AND_UTS.map((stateName) => (
+                    <option key={stateName} value={stateName}>
+                      {stateName}
+                    </option>
+                  ))}
+                </select>
+                {errors.state && <p className="cc-field-error">{errors.state}</p>}
               </div>
-            </form>
-          )}
-        </div>
-      </div>
 
-      <div className="cc-step__footer">
-        <button
-          type="button"
-          className="cc-btn cc-btn--primary"
-          disabled={!selectedAddress}
-          onClick={onConfirm}
-        >
-          Use this address
-        </button>
+              <div className="cc-field cc-field-full">
+                <span className="cc-field-label">Address Type</span>
+                <div className="cc-addr-type-grid">
+                  <label
+                    className={`cc-addr-type-pill ${
+                      formData.addressType === 'Home' ? 'is-selected' : ''
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="addressType"
+                      checked={formData.addressType === 'Home'}
+                      onChange={() => handleFieldChange('addressType', 'Home')}
+                    />
+                    <span>Home (7 am – 9 pm delivery)</span>
+                  </label>
+                  <label
+                    className={`cc-addr-type-pill ${
+                      formData.addressType === 'Office' ? 'is-selected' : ''
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="addressType"
+                      checked={formData.addressType === 'Office'}
+                      onChange={() => handleFieldChange('addressType', 'Office')}
+                    />
+                    <span>Office / Commercial (10 am – 6 pm delivery)</span>
+                  </label>
+                </div>
+              </div>
+
+              <div className="cc-field cc-field-full">
+                <label className="cc-checkbox-row">
+                  <input
+                    type="checkbox"
+                    checked={formData.isDefault}
+                    onChange={(e) => handleFieldChange('isDefault', e.target.checked)}
+                  />
+                  <span>Make this my default address</span>
+                </label>
+              </div>
+            </div>
+
+            <div className="cc-form-actions">
+              <button type="submit" className="cc-btn cc-btn-primary">
+                {formMode === 'edit' ? 'Save changes' : 'Use this address'}
+              </button>
+              <button
+                type="button"
+                className="cc-btn cc-btn-secondary"
+                onClick={closeForm}
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
+        )}
       </div>
     </section>
   );

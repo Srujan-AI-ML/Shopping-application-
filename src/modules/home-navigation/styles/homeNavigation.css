@@ -1,4 +1,4 @@
-/* Home & Navigation Module — Amazon-inspired scoped styles (.hn-*) */
+/* Home & Navigation Module — Norment scoped styles (.hn-*) */
 
 .hn-root {
   --hn-navy-dark: #131921;
@@ -25,10 +25,17 @@
   background-color: var(--hn-bg-page);
   color: var(--hn-text);
   width: 100%;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
   box-sizing: border-box;
-  border-radius: 6px;
+  border-radius: 0;
   overflow: visible;
   position: relative;
+}
+
+.hn-shell-body {
+  flex: 1 0 auto;
 }
 
 .hn-root *,

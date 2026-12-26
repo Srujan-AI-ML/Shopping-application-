@@ -131,23 +131,27 @@ export function SidebarDrawer({
                       >
                         All {group.label}
                       </button>
-                      {group.subItems.map((sub) => (
-                        <button
-                          key={sub}
-                          type="button"
-                          className="hn-drawer-subitem"
-                          onClick={() => {
-                            onSelectFilter({
-                              id: group.id,
-                              label: sub,
-                              filter: { category: group.category },
-                            });
-                            onClose();
-                          }}
-                        >
-                          {sub}
-                        </button>
-                      ))}
+                      {group.subItems.map((sub) => {
+                        const subLabel = typeof sub === 'string' ? sub : sub.label;
+                        const subCategory = typeof sub === 'string' ? group.category : sub.category;
+                        return (
+                          <button
+                            key={subLabel}
+                            type="button"
+                            className="hn-drawer-subitem"
+                            onClick={() => {
+                              onSelectFilter({
+                                id: `${group.id}-${subLabel}`,
+                                label: subLabel,
+                                filter: { category: subCategory },
+                              });
+                              onClose();
+                            }}
+                          >
+                            {subLabel}
+                          </button>
+                        );
+                      })}
                     </div>
                   )}
                 </div>

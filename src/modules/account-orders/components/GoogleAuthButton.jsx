@@ -88,7 +88,7 @@ export function GoogleAuthButton({ mode = 'signin', onSuccess, onError }) {
         throw new Error('Server did not return a verified Google account profile.');
       }
 
-      onSuccess?.(result.user);
+      onSuccess?.(result.user, result.token);
     } catch (err) {
       const msg =
         err?.message ||

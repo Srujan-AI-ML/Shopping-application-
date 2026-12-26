@@ -6,8 +6,8 @@ import {
 } from '../utils/formatting.js';
 
 /**
- * Amazon-style price block: large whole dollars, superscript currency & cents,
- * optional strikethrough original price, and percentage discount.
+ * Norment price block: large whole rupees, superscript currency & decimals,
+ * optional strikethrough MRP, and percentage discount.
  */
 export function PriceTag({ price, discountPrice }) {
   const productLike = { price, discountPrice };
@@ -19,16 +19,18 @@ export function PriceTag({ price, discountPrice }) {
     <div className="nrm-card-price-block">
       <div
         className="nrm-price-main"
-        aria-label={`Price $${effectivePrice.toFixed(2)}`}
+        aria-label={`Price ₹${effectivePrice.toLocaleString('en-IN')}`}
       >
-        <span className="nrm-price-symbol">$</span>
+        <span className="nrm-price-symbol">₹</span>
         <span className="nrm-price-whole">{whole}</span>
-        <span className="nrm-price-fraction">{cents}</span>
+        {cents !== '00' && <span className="nrm-price-fraction">{cents}</span>}
       </div>
 
       {discountPercent > 0 && (
         <div className="nrm-price-compare">
-          <span className="nrm-price-original">${Number(price).toFixed(2)}</span>
+          <span className="nrm-price-original">
+            ₹{Number(price).toLocaleString('en-IN')}
+          </span>
           <span className="nrm-price-off">({discountPercent}% off)</span>
         </div>
       )}

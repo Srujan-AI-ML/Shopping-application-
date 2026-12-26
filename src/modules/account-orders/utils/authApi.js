@@ -1,7 +1,14 @@
+const API_ORIGIN = (
+  import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api'
+)
+  .replace(/\/+$/, '')
+  .replace(/\/api$/, '');
+
 async function postJson(url, payload) {
+  const targetUrl = url.startsWith('http') ? url : `${API_ORIGIN}${url}`;
   let response;
   try {
-    response = await fetch(url, {
+    response = await fetch(targetUrl, {
       method: 'POST',
       credentials: 'include',
       headers: {

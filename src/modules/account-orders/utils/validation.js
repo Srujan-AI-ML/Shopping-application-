@@ -206,7 +206,7 @@ export function validateAddress(values) {
  * @param {string} email
  */
 export function deriveNameFromEmail(email) {
-  const localPart = (email || '').split('@')[0] || 'ShopSphere Member';
+  const localPart = (email || '').split('@')[0] || 'Norment Member';
   const words = localPart
     .replace(/[._-]+/g, ' ')
     .trim()
@@ -214,7 +214,7 @@ export function deriveNameFromEmail(email) {
     .filter(Boolean);
 
   if (words.length === 0) {
-    return 'ShopSphere Member';
+    return 'Norment Member';
   }
 
   return words

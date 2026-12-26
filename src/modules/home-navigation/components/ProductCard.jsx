@@ -16,7 +16,7 @@ import { StarIcon } from './Icons.jsx';
  */
 export function ProductCard({
   product,
-  currencyCode = 'USD',
+  currencyCode = 'INR',
   onAddToCart,
   onSelectProduct,
 }) {

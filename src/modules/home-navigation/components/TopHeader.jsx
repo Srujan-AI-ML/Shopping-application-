@@ -12,9 +12,10 @@ import { SearchBar } from './SearchBar.jsx';
 
 export function TopHeader({
   products,
+  categories = [],
   location,
   languageCode,
-  currencyCode,
+  currencyCode = 'INR',
   cartCount,
   cartBumping,
   searchQuery,
@@ -23,6 +24,7 @@ export function TopHeader({
   user,
   isAuthenticated,
   onResetHome,
+  onOpenCatalog,
   onOpenDeliveryModal,
   onOpenDrawer,
   onLanguageChange,
@@ -75,31 +77,28 @@ export function TopHeader({
         <button
           type="button"
           className="hn-nav-item hn-logo-btn"
-          aria-label="ShopSphere Home"
+          aria-label="Norment Home"
           onClick={onResetHome}
         >
           <BrandLogo />
         </button>
 
-        <button
-          type="button"
-          className="hn-nav-item hn-deliver-btn"
-          aria-label={`Deliver to ${location.name}, ${location.city} ${location.postalCode}`}
-          onClick={onOpenDeliveryModal}
-        >
-          <span className="hn-deliver-pin">
-            <MapPinIcon size={17} />
-          </span>
-          <span className="hn-nav-lines">
-            <span className="hn-nav-line-top">Deliver to {location.name}</span>
-            <span className="hn-nav-line-bottom">
-              {location.city} {location.postalCode}
+        {onOpenCatalog && (
+          <button
+            type="button"
+            className="hn-nav-item"
+            onClick={onOpenCatalog}
+          >
+            <span className="hn-nav-lines">
+              <span className="hn-nav-line-top">Browse</span>
+              <span className="hn-nav-line-bottom">Catalog</span>
             </span>
-          </span>
-        </button>
+          </button>
+        )}
 
         <SearchBar
           products={products}
+          categories={categories}
           query={searchQuery}
           category={searchCategory}
           currencyCode={currencyCode}
@@ -147,6 +146,24 @@ export function TopHeader({
           )}
         </div>
 
+        {/* Deliver-To Address/Location Selector (Top-Right alongside Account & Orders) */}
+        <button
+          type="button"
+          className="hn-nav-item hn-deliver-btn"
+          aria-label={`Deliver to ${displayName || location.name}, ${location.city} ${location.postalCode}`}
+          onClick={onOpenDeliveryModal}
+        >
+          <span className="hn-deliver-pin">
+            <MapPinIcon size={17} />
+          </span>
+          <span className="hn-nav-lines">
+            <span className="hn-nav-line-top">Deliver to {displayName || location.name}</span>
+            <span className="hn-nav-line-bottom">
+              {location.city} {location.postalCode}
+            </span>
+          </span>
+        </button>
+
         {/* Account & Lists Mega-Dropdown */}
         <div
           className="hn-account-wrap"
@@ -177,7 +194,7 @@ export function TopHeader({
                 {isAuthenticated ? (
                   <>
                     <p className="hn-account-greeting">
-                      Signed in as <strong>{user?.name || 'Alex Morgan'}</strong>
+                      Signed in as <strong>{user?.name || 'Norment Member'}</strong>
                     </p>
                     <button
                       type="button"
@@ -351,7 +368,7 @@ export function TopHeader({
           <button
             type="button"
             className="hn-mobile-icon-btn"
-            aria-label="ShopSphere Home"
+            aria-label="Norment Home"
             onClick={onResetHome}
           >
             <BrandLogo compact />
@@ -387,6 +404,7 @@ export function TopHeader({
       <div className="hn-mobile-search-row">
         <SearchBar
           products={products}
+          categories={categories}
           query={searchQuery}
           category={searchCategory}
           currencyCode={currencyCode}

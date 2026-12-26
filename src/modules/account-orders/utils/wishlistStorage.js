@@ -261,7 +261,7 @@ export function formatShortDate(isoString) {
 
 export function formatWishlistExportText(list) {
   const lines = [
-    `ShopSphere Wishlist: ${list.name}`,
+    `Norment Wishlist: ${list.name}`,
     list.description ? `Description: ${list.description}` : null,
     list.isGiftList && list.recipientName
       ? `Gift Recipient: ${list.recipientName}${list.occasion ? ` (${list.occasion})` : ''}`

@@ -1,20 +1,20 @@
 const CURRENCY_CONFIG = {
-  USD: { locale: 'en-US', currency: 'USD', rate: 1, symbol: '$' },
-  INR: { locale: 'en-IN', currency: 'INR', rate: 84, symbol: '₹' },
+  INR: { locale: 'en-IN', currency: 'INR', rate: 1, symbol: '₹' },
+  USD: { locale: 'en-US', currency: 'USD', rate: 1 / 84, symbol: '$' },
 };
 
-export function formatCurrency(amount, currencyCode = 'USD') {
-  const cfg = CURRENCY_CONFIG[currencyCode] || CURRENCY_CONFIG.USD;
+export function formatCurrency(amount, currencyCode = 'INR') {
+  const cfg = CURRENCY_CONFIG[currencyCode] || CURRENCY_CONFIG.INR;
   const converted = Number(amount || 0) * cfg.rate;
   try {
     return new Intl.NumberFormat(cfg.locale, {
       style: 'currency',
       currency: cfg.currency,
-      minimumFractionDigits: currencyCode === 'INR' ? 0 : 2,
-      maximumFractionDigits: currencyCode === 'INR' ? 0 : 2,
+      minimumFractionDigits: currencyCode === 'USD' ? 2 : 0,
+      maximumFractionDigits: currencyCode === 'USD' ? 2 : 0,
     }).format(converted);
   } catch {
-    return `${cfg.symbol}${converted.toFixed(currencyCode === 'INR' ? 0 : 2)}`;
+    return `${cfg.symbol}${converted.toFixed(currencyCode === 'USD' ? 2 : 0)}`;
   }
 }
 
@@ -47,7 +47,7 @@ export function splitHighlightParts(text, query) {
 }
 
 export function createProductPlaceholder(title, accent = '#232F3E') {
-  const label = String(title || 'ShopSphere').slice(0, 22).replace(/[<>&'"]/g, '');
+  const label = String(title || 'Norment').slice(0, 22).replace(/[<>&'"]/g, '');
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="480" height="360" viewBox="0 0 480 360">
     <defs>
       <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">

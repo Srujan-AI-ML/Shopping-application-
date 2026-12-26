@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Button } from '../../../shared/components';
 import { useStore } from '../../../shared/context/StoreContext.jsx';
+import { loginAccount } from '../../../shared/utils/api.js';
 import { FormField } from './FormField.jsx';
 import { GoogleAuthButton } from './GoogleAuthButton.jsx';
 import { deriveNameFromEmail, validateSignIn } from '../utils/validation.js';
@@ -29,6 +30,7 @@ export function SignInForm({
   const [touched, setTouched] = useState({});
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
   const handleChange = (field) => (event) => {
     const nextVal =
@@ -59,7 +61,7 @@ export function SignInForm({
     setFormError('');
   };
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
     const validationErrors = validateSignIn(values);
     setTouched({ email: true, password: true });
@@ -70,45 +72,64 @@ export function SignInForm({
     }
 
     const normalizedEmail = values.email.trim().toLowerCase();
-    const existingUser = findRegisteredUserByEmail(normalizedEmail);
+    setSubmitting(true);
+    setFormError('');
 
-    if (existingUser) {
-      if (existingUser.password !== values.password) {
-        setFormError('Incorrect password for this account. Please try again.');
+    try {
+      const data = await loginAccount({
+        email: normalizedEmail,
+        password: values.password,
+      });
+      setRememberedEmail(values.rememberMe ? normalizedEmail : '');
+      login(data.user, data.token);
+      onSuccess?.(data.user);
+      return;
+    } catch (err) {
+      if (err?.status) {
+        setFormError(err.message);
         return;
       }
+      const existingUser = findRegisteredUserByEmail(normalizedEmail);
+      if (existingUser) {
+        if (existingUser.password !== values.password) {
+          setFormError('Incorrect password for this account. Please try again.');
+          return;
+        }
+        setRememberedEmail(values.rememberMe ? normalizedEmail : '');
+        login({
+          id: existingUser.id,
+          name: existingUser.name,
+          email: existingUser.email,
+          phone: existingUser.phone,
+          memberSince: existingUser.memberSince,
+        });
+        onSuccess?.(existingUser);
+        return;
+      }
+
       setRememberedEmail(values.rememberMe ? normalizedEmail : '');
-      login({
-        id: existingUser.id,
-        name: existingUser.name,
-        email: existingUser.email,
-        phone: existingUser.phone,
-        memberSince: existingUser.memberSince,
-      });
-      onSuccess?.(existingUser);
-      return;
-    }
 
-    setRememberedEmail(values.rememberMe ? normalizedEmail : '');
+      if (normalizedEmail === DEMO_USER_EMAIL) {
+        const demoUser = {
+          id: DEMO_USER_ID,
+          name: 'Alex Morgan',
+          email: DEMO_USER_EMAIL,
+        };
+        login(demoUser);
+        onSuccess?.(demoUser);
+        return;
+      }
 
-    if (normalizedEmail === DEMO_USER_EMAIL) {
-      const demoUser = {
-        id: DEMO_USER_ID,
-        name: 'Alex Morgan',
-        email: DEMO_USER_EMAIL,
+      const signedInUser = {
+        id: `user-${normalizedEmail.replace(/[^a-z0-9]/g, '').slice(0, 24) || 'guest'}`,
+        name: deriveNameFromEmail(normalizedEmail),
+        email: normalizedEmail,
       };
-      login(demoUser);
-      onSuccess?.(demoUser);
-      return;
+      login(signedInUser);
+      onSuccess?.(signedInUser);
+    } finally {
+      setSubmitting(false);
     }
-
-    const signedInUser = {
-      id: `user-${normalizedEmail.replace(/[^a-z0-9]/g, '').slice(0, 24) || 'guest'}`,
-      name: deriveNameFromEmail(normalizedEmail),
-      email: normalizedEmail,
-    };
-    login(signedInUser);
-    onSuccess?.(signedInUser);
   };
 
   return (
@@ -182,28 +203,35 @@ export function SignInForm({
             style={{ fontSize: 'var(--text-xs)' }}
             onClick={onSwitchToRegister}
           >
-            New to ShopSphere? Create account
+            New to Norment? Create account
           </button>
         )}
       </div>
 
-      <Button type="submit" variant="primary" size="lg" style={{ width: '100%' }}>
-        Sign In
+      <Button
+        type="submit"
+        variant="primary"
+        size="lg"
+        disabled={submitting}
+        style={{ width: '100%' }}
+      >
+        {submitting ? 'Signing In...' : 'Sign In'}
       </Button>
 
       <GoogleAuthButton
         mode="signin"
-        onSuccess={(googleUser) => {
+        onSuccess={(googleUser, token) => {
           const userPayload = {
-            id: `google-${googleUser.sub}`,
+            ...googleUser,
+            id: googleUser.id || `google-${googleUser.sub}`,
             sub: googleUser.sub,
-            name: googleUser.name,
+            name: googleUser.fullName || googleUser.name,
             email: googleUser.email,
             emailVerified: Boolean(googleUser.emailVerified),
-            picture: googleUser.picture || '',
+            picture: googleUser.picture || googleUser.avatar || '',
             provider: 'google',
           };
-          login(userPayload);
+          login(userPayload, token);
           onSuccess?.(userPayload);
         }}
       />

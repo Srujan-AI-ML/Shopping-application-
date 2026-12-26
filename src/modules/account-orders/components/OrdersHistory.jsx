@@ -665,7 +665,7 @@ export function OrdersHistory({ user, orders, onOrdersChange }) {
             <div className="ao-wl-empty">
               <h4 className="ao-empty-title">No orders placed yet</h4>
               <p className="ao-empty-desc">
-                Once you complete a purchase on ShopSphere, your orders and tracking details will appear here.
+                Once you complete a purchase on Norment, your orders and tracking details will appear here.
               </p>
               {onOrdersChange && (
                 <button

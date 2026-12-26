@@ -2,7 +2,13 @@ import React, { useEffect, useRef, useState } from 'react';
 import { SAVED_ADDRESSES } from '../data/navigationData.js';
 import { CloseIcon } from './Icons.jsx';
 
-export function DeliveryModal({ isOpen, currentLocation, onClose, onSelectLocation }) {
+export function DeliveryModal({
+  isOpen,
+  currentLocation,
+  userAddresses = [],
+  onClose,
+  onSelectLocation,
+}) {
   const [postalInput, setPostalInput] = useState(currentLocation.postalCode || '');
   const [cityInput, setCityInput] = useState('');
   const [error, setError] = useState('');
@@ -26,25 +32,38 @@ export function DeliveryModal({ isOpen, currentLocation, onClose, onSelectLocati
 
   if (!isOpen) return null;
 
+  const combinedAddresses = [
+    ...userAddresses.map((addr) => ({
+      id: addr.id,
+      name: addr.fullName || currentLocation.name || 'Member',
+      city: addr.city || 'India',
+      state: addr.state || '',
+      postalCode: addr.pincode || addr.postalCode || '',
+      country: 'India',
+      label: addr.addressType || addr.label || 'Saved',
+    })),
+    ...SAVED_ADDRESSES,
+  ];
+
   const handleApplyPin = (event) => {
     event.preventDefault();
     const cleanedPin = postalInput.trim();
     if (!/^[a-zA-Z0-9\s-]{4,10}$/.test(cleanedPin)) {
-      setError('Enter a valid 4–10 character PIN or ZIP code (e.g. 500081 or 98101).');
+      setError('Enter a valid 6-digit Indian PIN or ZIP code (e.g. 500081).');
       return;
     }
 
-    const matchedSaved = SAVED_ADDRESSES.find(
+    const matchedSaved = combinedAddresses.find(
       (addr) => addr.postalCode.toLowerCase() === cleanedPin.toLowerCase()
     );
 
     const nextLocation = matchedSaved || {
       id: `custom-${cleanedPin}`,
-      name: currentLocation.name || 'Alex',
-      city: cityInput.trim() || (cleanedPin.length === 6 ? 'India' : 'Local Area'),
+      name: currentLocation.name || 'Member',
+      city: cityInput.trim() || 'India',
       state: '',
       postalCode: cleanedPin.toUpperCase(),
-      country: cleanedPin.length === 6 ? 'India' : 'United States',
+      country: 'India',
       label: 'Custom',
     };
 
@@ -81,7 +100,7 @@ export function DeliveryModal({ isOpen, currentLocation, onClose, onSelectLocati
           </p>
 
           <div className="hn-addr-list" role="radiogroup" aria-label="Saved addresses">
-            {SAVED_ADDRESSES.map((addr) => {
+            {combinedAddresses.map((addr) => {
               const selected =
                 addr.postalCode === currentLocation.postalCode &&
                 addr.city === currentLocation.city;
